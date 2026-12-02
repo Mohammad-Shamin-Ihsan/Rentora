@@ -4,8 +4,6 @@ A rent/borrow marketplace with a secondary **Import on Demand** service — cust
 listed products directly, or request an item the platform doesn't carry, which the company
 imports, retains ownership of, and rents out once it arrives.
 
-Built for CSE471 (Section 8, Group 12).
-
 ## Features
 
 **Browse, Search & Reviews**
