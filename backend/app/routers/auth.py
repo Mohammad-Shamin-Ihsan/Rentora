@@ -4,7 +4,7 @@ from sqlalchemy import text
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 from app.database import get_db
-from app.utils.auth_utils import create_access_token
+from app.utils.auth_utils import create_access_token, hash_password, verify_password
 from app.middleware.auth_middleware import get_current_user
 
 router = APIRouter()
@@ -50,7 +50,7 @@ async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
             detail="An account with this email already exists"
         )
 
-    # Insert new user (plain password, no hashing)
+    # Insert new user (password hashed with bcrypt before it ever reaches the DB)
     result = db.execute(
         text("""
             INSERT INTO public.profiles
@@ -63,7 +63,7 @@ async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         {
             "full_name": payload.full_name,
             "email":     payload.email,
-            "password":  payload.password,
+            "password":  hash_password(payload.password),
             "role":      payload.role
         }
     )
@@ -102,8 +102,8 @@ async def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
     user = dict(result._mapping)
 
-    # Check password (plain text comparison)
-    if user["password_hash"] != payload.password:
+    # Check password against its bcrypt hash
+    if not verify_password(payload.password, user["password_hash"]):
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"

@@ -16,6 +16,8 @@ to run on every single startup — it only ever fills in what's missing.
 from sqlalchemy import text
 import sys
 
+from app.utils.auth_utils import hash_password
+
 
 def init_db_tables(engine):
     print("Rentora: checking database schema...")
@@ -291,16 +293,44 @@ def init_db_tables(engine):
             # ---- Seed: test accounts (admin/register only allows
             # customer/seller, so these roles can't be created any
             # other way) ------------------------------------------
-            conn.execute(text("""
-                INSERT INTO public.profiles (full_name, email, password_hash, role) VALUES
-                    ('Admin User',      'admin@rentora.com',      'admin123',      'admin'),
-                    ('Warehouse Staff', 'warehouse@rentora.com',  'warehouse123',  'warehouse_staff'),
-                    ('Cargo Manager',   'cargo@rentora.com',      'cargo123',      'cargo_manager'),
-                    ('Test Customer',   'customer@rentora.com',   'customer123',   'customer'),
-                    ('Arif Rahman',     'arif.rahman@example.com',  'password123', 'customer'),
-                    ('Nusrat Jahan',    'nusrat.jahan@example.com', 'password123', 'customer')
-                ON CONFLICT (email) DO NOTHING;
-            """))
+            # Passwords are hashed here, not stored as the literal strings
+            # below — "admin123" etc. are what you type in at /login.
+            seed_accounts = [
+                ("Admin User",      "admin@rentora.com",        "admin123",      "admin"),
+                ("Warehouse Staff", "warehouse@rentora.com",    "warehouse123",  "warehouse_staff"),
+                ("Cargo Manager",   "cargo@rentora.com",        "cargo123",      "cargo_manager"),
+                ("Test Customer",   "customer@rentora.com",     "customer123",   "customer"),
+                ("Arif Rahman",     "arif.rahman@example.com",  "password123",   "customer"),
+                ("Nusrat Jahan",    "nusrat.jahan@example.com", "password123",   "customer"),
+            ]
+            for full_name, email, password, role in seed_accounts:
+                conn.execute(
+                    text("""
+                        INSERT INTO public.profiles (full_name, email, password_hash, role)
+                        VALUES (:full_name, :email, :password_hash, :role)
+                        ON CONFLICT (email) DO NOTHING;
+                    """),
+                    {
+                        "full_name":     full_name,
+                        "email":         email,
+                        "password_hash": hash_password(password),
+                        "role":          role
+                    }
+                )
+
+            # ---- Migration: rehash any password that predates the
+            # register/login fix. Before that fix, password_hash held
+            # the literal plaintext password, so the existing value
+            # here *is* the plaintext — this hashes it in place, once.
+            plaintext_rows = conn.execute(text("""
+                SELECT id, password_hash FROM public.profiles
+                WHERE password_hash NOT LIKE '$2%'
+            """)).fetchall()
+            for row in plaintext_rows:
+                conn.execute(
+                    text("UPDATE public.profiles SET password_hash = :h WHERE id = :id"),
+                    {"h": hash_password(row.password_hash), "id": row.id}
+                )
 
             # ---- Seed: product catalog ---------------------------
             # Checked one-by-one by title (not just "is the table

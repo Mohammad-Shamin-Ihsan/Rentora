@@ -281,10 +281,10 @@ CREATE INDEX IF NOT EXISTS idx_wishlists_customer_id ON public.wishlists (custom
 -- Optional seed data — comment out if you don't want it.
 -- Registration (/api/auth/register) only allows role customer/seller,
 -- so an admin/staff account has to be seeded manually to test those
--- endpoints. Passwords are stored in PLAIN TEXT because
--- backend/app/routers/auth.py compares them as plain text on login
--- (see the "no hashing" comment in that file) — this matches current
--- app behavior, not a schema requirement.
+-- endpoints. Passwords are hashed with pgcrypto's crypt()/gen_salt('bf'),
+-- which produces a standard bcrypt hash — the same format
+-- backend/app/utils/auth_utils.py verifies with passlib. The plaintext
+-- below each account is what you actually type in at /login.
 -- =====================================================================
 INSERT INTO public.categories (name, description) VALUES
     ('Drones', 'Camera and cinema drones'),
@@ -293,8 +293,8 @@ INSERT INTO public.categories (name, description) VALUES
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO public.profiles (full_name, email, password_hash, role) VALUES
-    ('Admin User',      'admin@rentora.com',      'admin123',      'admin'),
-    ('Warehouse Staff',  'warehouse@rentora.com',   'warehouse123',  'warehouse_staff'),
-    ('Cargo Manager',    'cargo@rentora.com',       'cargo123',      'cargo_manager'),
-    ('Test Customer',    'customer@rentora.com',    'customer123',   'customer')
+    ('Admin User',      'admin@rentora.com',      crypt('admin123', gen_salt('bf')),      'admin'),
+    ('Warehouse Staff',  'warehouse@rentora.com',   crypt('warehouse123', gen_salt('bf')),  'warehouse_staff'),
+    ('Cargo Manager',    'cargo@rentora.com',       crypt('cargo123', gen_salt('bf')),      'cargo_manager'),
+    ('Test Customer',    'customer@rentora.com',    crypt('customer123', gen_salt('bf')),   'customer')
 ON CONFLICT (email) DO NOTHING;
