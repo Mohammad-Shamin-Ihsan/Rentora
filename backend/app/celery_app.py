@@ -13,10 +13,10 @@ celery_app.conf.update(
     accept_content=['json'],
     timezone='UTC',
     enable_utc=True,
-    
-    task_acks_late=True,
-    task_reject_on_worker_lost=True,
-    worker_prefetch_multiplier=1,
+
+    task_acks_late=True, #only tell Redis "task done" after it finishes, not when a worker picks it up
+    task_reject_on_worker_lost=True, # worker holds exactly one task at a time, 
+    worker_prefetch_multiplier=1, # and a detected crash puts the task back for someone else.
 )
 
 celery_app.autodiscover_tasks(["app"])

@@ -65,6 +65,10 @@ async def get_my_import_requests(
     current_user: dict = Depends(get_current_user),
     db:           Session = Depends(get_db)
 ):
+    return {"data": get_import_requests_for_customer(db, current_user["id"])}
+
+
+def get_import_requests_for_customer(db: Session, customer_id: str) -> list[dict]:
     result = db.execute(
         text("""
             SELECT
@@ -77,10 +81,10 @@ async def get_my_import_requests(
             WHERE ir.customer_id = :customer_id
             ORDER BY ir.created_at DESC
         """),
-        {"customer_id": current_user["id"]}
+        {"customer_id": customer_id}
     ).fetchall()
 
-    return {"data": [dict(row._mapping) for row in result]}
+    return [dict(row._mapping) for row in result]
 
 
 # ─────────────────────────────────────────

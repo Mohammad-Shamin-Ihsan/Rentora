@@ -9,13 +9,18 @@ class OllamaUnavailableError(Exception):
 
 class OllamaProvider(AIProvider):
 
-    async def generate(self, messages: list[AIMessage]) -> AIResponse:
+    async def generate(self, messages: list[AIMessage], tools: list[dict] | None = None) -> AIResponse:
         payload = {
             "model": settings.ollama_model,
             "stream": False,
             "think": settings.ollama_enable_thinking,
             "messages": [
-                {"role": m.role, "content": m.content} for m in messages
+                {
+                    "role": m.role,
+                    "content": m.content,
+                    **({"tool_calls": m.tool_calls} if m.tool_calls else {}),
+                }
+                for m in messages
             ],
             "options": {
                 "temperature": settings.ollama_temperature,
@@ -23,6 +28,8 @@ class OllamaProvider(AIProvider):
                 "num_ctx": settings.ollama_num_ctx,
             },
         }
+        if tools:
+            payload["tools"] = tools
 
         try:
             async with httpx.AsyncClient(timeout=settings.ollama_request_timeout_seconds) as client:
@@ -36,6 +43,7 @@ class OllamaProvider(AIProvider):
         data = response.json()
         return AIResponse(
             content=data["message"]["content"],
+            tool_calls=data["message"].get("tool_calls"),
             prompt_tokens=data.get("prompt_eval_count"),
             completion_tokens=data.get("eval_count"),
         )

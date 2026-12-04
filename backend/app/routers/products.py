@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
+from sqlalchemy.exc import DataError
 from typing import Optional
 from app.database import get_db
 
@@ -36,6 +37,24 @@ async def get_products(
     page:         int             = 1,
     limit:        int             = 12,
     db:           Session         = Depends(get_db)
+):
+    return search_products(db, category_id, category, brand, min_price, max_price,
+                            condition, status, search, sort, page, limit)
+
+
+def search_products(
+    db:           Session,
+    category_id:  Optional[str]   = None,
+    category:     Optional[str]   = None,
+    brand:        Optional[str]   = None,
+    min_price:    Optional[float] = None,
+    max_price:    Optional[float] = None,
+    condition:    Optional[str]   = None,
+    status:       Optional[str]   = None,
+    search:       Optional[str]   = None,
+    sort:         Optional[str]   = "newest",
+    page:         int             = 1,
+    limit:        int             = 12,
 ):
     filters = ["1=1"]
     params  = {}
@@ -168,24 +187,32 @@ async def get_products(
 # ─────────────────────────────────────────
 @router.get("/{product_id}")
 async def get_product(product_id: str, db: Session = Depends(get_db)):
+    product_dict = get_product_details(db, product_id)
+    if product_dict is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return product_dict
 
-    # Get product
-    product = db.execute(
-        text("""
-            SELECT p.*, c.name as category_name
-            FROM public.products p
-            LEFT JOIN public.categories c ON p.category_id = c.id
-            WHERE p.id = :id
-        """),
-        {"id": product_id}
-    ).fetchone()
+
+def get_product_details(db: Session, product_id: str) -> dict | None:
+    try:
+        product = db.execute(
+            text("""
+                SELECT p.*, c.name as category_name
+                FROM public.products p
+                LEFT JOIN public.categories c ON p.category_id = c.id
+                WHERE p.id = :id
+            """),
+            {"id": product_id}
+        ).fetchone()
+    except DataError:
+        db.rollback()
+        return None
 
     if not product:
-        raise HTTPException(status_code=404, detail="Product not found")
+        return None
 
     product_dict = dict(product._mapping)
 
-    # Get reviews
     reviews = db.execute(
         text("""
             SELECT
@@ -200,9 +227,7 @@ async def get_product(product_id: str, db: Session = Depends(get_db)):
     ).fetchall()
 
     product_dict["reviews"] = [dict(r._mapping) for r in reviews]
-
     return product_dict
-
 
 # ─────────────────────────────────────────
 # GET /api/products/{product_id}/availability
@@ -213,27 +238,35 @@ async def get_product_availability(
     product_id: str,
     db: Session = Depends(get_db)
 ):
-    # Get blocked dates from bookings
-    bookings = db.execute(
-        text("""
-            SELECT start_date, end_date, status
-            FROM public.bookings
-            WHERE product_id = :product_id
-              AND status IN ('confirmed', 'active', 'pending')
-        """),
-        {"product_id": product_id}
-    ).fetchall()
+    return get_product_availability_data(db, product_id)
 
-    # Get maintenance dates
-    maintenance = db.execute(
-        text("""
-            SELECT start_date, end_date, status
-            FROM public.product_availability
-            WHERE product_id = :product_id
-              AND status IN ('maintenance', 'unavailable')
-        """),
-        {"product_id": product_id}
-    ).fetchall()
+
+def get_product_availability_data(db: Session, product_id: str) -> dict:
+    try:
+        # Get blocked dates from bookings
+        bookings = db.execute(
+            text("""
+                SELECT start_date, end_date, status
+                FROM public.bookings
+                WHERE product_id = :product_id
+                  AND status IN ('confirmed', 'active', 'pending')
+            """),
+            {"product_id": product_id}
+        ).fetchall()
+
+        # Get maintenance dates
+        maintenance = db.execute(
+            text("""
+                SELECT start_date, end_date, status
+                FROM public.product_availability
+                WHERE product_id = :product_id
+                  AND status IN ('maintenance', 'unavailable')
+            """),
+            {"product_id": product_id}
+        ).fetchall()
+    except DataError:
+        db.rollback()
+        return {"product_id": product_id, "blocked_dates": []}
 
     booked_ranges = [
         {

@@ -6,11 +6,12 @@ from dataclasses import dataclass
 class AIMessage:
     role: str       # "system", "user", or "assistant"
     content: str
-
+    tool_calls: list[dict] | None = None   # set only when echoing back an assistant message that requested tools
 
 @dataclass
 class AIResponse:
     content: str                       # the actual reply text
+    tool_calls: list[dict] | None = None   # set when the model wants to call a tool instead of answering
     prompt_tokens: int | None = None   # how much we sent in (for later metrics)
     completion_tokens: int | None = None  # how much it generated
 
@@ -19,8 +20,8 @@ class AIProvider(ABC):
     """Any AI backend (Ollama today, maybe something else later) must look like this."""
 
     @abstractmethod
-    async def generate(self, messages: list[AIMessage]) -> AIResponse:
-        ...
+    async def generate(self, messages: list[AIMessage], tools: list[dict] | None = None) -> AIResponse:
+         ...
 
 
 
