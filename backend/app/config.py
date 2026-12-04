@@ -1,16 +1,27 @@
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
-    db_host:        str = "localhost"
-    db_port:        int = 5432
-    db_name:        str = "rentora_db"
-    db_user:        str = "postgres"
+    db_host:        str
+    db_port:        int
+    db_name:        str
+    db_user:        str
     db_password:    str
-    frontend_url:   str = "http://localhost:4200"
+    frontend_url:   str
 
     jwt_secret:         str
-    jwt_algorithm:      str = "HS256"
-    jwt_expire_minutes: int = 1440
+    jwt_algorithm:      str
+    jwt_expire_minutes: int
+
+    ollama_base_url:                 str
+    ollama_model:                    str
+    ollama_request_timeout_seconds:  float
+    ollama_max_output_tokens:        int
+    ollama_temperature:              float
+    ollama_num_ctx:                  int
+    ollama_enable_thinking:          bool
+
+    celery_broker_url:     str
+    celery_result_backend: str
 
     @property
     def database_url(self) -> str:
