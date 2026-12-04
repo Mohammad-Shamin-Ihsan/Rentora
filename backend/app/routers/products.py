@@ -1,3 +1,4 @@
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -204,30 +205,94 @@ def get_product_details(db: Session, product_id: str) -> dict | None:
             """),
             {"id": product_id}
         ).fetchone()
+
+        if not product:
+            return None
+
+        product_dict = dict(product._mapping)
+
+        reviews = db.execute(
+            text("""
+                SELECT
+                    r.*,
+                    pr.full_name as reviewer_name
+                FROM public.reviews r
+                LEFT JOIN public.profiles pr ON r.customer_id = pr.id
+                WHERE r.product_id = :product_id
+                ORDER BY r.created_at DESC
+            """),
+            {"product_id": product_id}
+        ).fetchall()
     except DataError:
         db.rollback()
         return None
 
-    if not product:
-        return None
-
-    product_dict = dict(product._mapping)
-
-    reviews = db.execute(
-        text("""
-            SELECT
-                r.*,
-                pr.full_name as reviewer_name
-            FROM public.reviews r
-            LEFT JOIN public.profiles pr ON r.customer_id = pr.id
-            WHERE r.product_id = :product_id
-            ORDER BY r.created_at DESC
-        """),
-        {"product_id": product_id}
-    ).fetchall()
-
     product_dict["reviews"] = [dict(r._mapping) for r in reviews]
     return product_dict
+
+
+def product_exists(db: Session, product_id: str) -> bool:
+    """A cheaper existence-only check for callers that don't need the full
+    product + reviews payload (e.g. an availability check)."""
+    try:
+        result = db.execute(
+            text("SELECT 1 FROM public.products WHERE id = :id"),
+            {"id": product_id}
+        ).fetchone()
+    except DataError:
+        db.rollback()
+        return False
+    return result is not None
+
+
+def get_products_by_ids(db: Session, product_ids: list[str]) -> list[dict]:
+    """Batched version of get_product_details for comparing several items at
+    once. Filters out anything that isn't even a syntactically valid UUID in
+    Python first, so one bad id can't turn the whole batch into a DataError."""
+    valid_ids = []
+    for pid in product_ids:
+        try:
+            uuid.UUID(pid)
+            valid_ids.append(pid)
+        except (ValueError, AttributeError, TypeError):
+            pass
+
+    if not valid_ids:
+        return []
+
+    products = db.execute(
+        text("""
+            SELECT p.*, c.name as category_name
+            FROM public.products p
+            LEFT JOIN public.categories c ON p.category_id = c.id
+            WHERE p.id = ANY(:ids ::uuid[])
+        """),
+        {"ids": valid_ids}
+    ).fetchall()
+
+    product_dicts = {str(row.id): dict(row._mapping) for row in products}
+    for product_dict in product_dicts.values():
+        product_dict["reviews"] = []
+
+    if product_dicts:
+        reviews = db.execute(
+            text("""
+                SELECT
+                    r.*,
+                    pr.full_name as reviewer_name
+                FROM public.reviews r
+                LEFT JOIN public.profiles pr ON r.customer_id = pr.id
+                WHERE r.product_id = ANY(:ids ::uuid[])
+                ORDER BY r.created_at DESC
+            """),
+            {"ids": list(product_dicts.keys())}
+        ).fetchall()
+        for row in reviews:
+            key = str(row.product_id)
+            if key in product_dicts:
+                product_dicts[key]["reviews"].append(dict(row._mapping))
+
+    return list(product_dicts.values())
 
 # ─────────────────────────────────────────
 # GET /api/products/{product_id}/availability
@@ -238,10 +303,13 @@ async def get_product_availability(
     product_id: str,
     db: Session = Depends(get_db)
 ):
-    return get_product_availability_data(db, product_id)
+    data = get_product_availability_data(db, product_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return data
 
 
-def get_product_availability_data(db: Session, product_id: str) -> dict:
+def get_product_availability_data(db: Session, product_id: str) -> dict | None:
     try:
         # Get blocked dates from bookings
         bookings = db.execute(
@@ -266,7 +334,7 @@ def get_product_availability_data(db: Session, product_id: str) -> dict:
         ).fetchall()
     except DataError:
         db.rollback()
-        return {"product_id": product_id, "blocked_dates": []}
+        return None
 
     booked_ranges = [
         {

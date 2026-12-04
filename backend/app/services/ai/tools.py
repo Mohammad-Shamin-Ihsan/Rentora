@@ -17,6 +17,10 @@ class ToolSpec:
 
 TOOL_REGISTRY: dict[str, ToolSpec] = {}
 
+# Shared by every tool that looks up one item by id, so "it doesn't exist" is
+# reported the same way everywhere instead of each tool inventing its own text.
+ITEM_NOT_FOUND_ERROR = "No item found with that ID. Only use IDs that came from a previous search_items result."
+
 
 def register_tool(spec: ToolSpec) -> None:
     TOOL_REGISTRY[spec.name] = spec
@@ -49,4 +53,7 @@ def execute_tool_call(db: Session, current_user: dict, name: str, raw_arguments:
     except ValidationError as exc:
         return {"error": f"Invalid arguments: {exc}"}
 
-    return spec.handler(db, current_user, args)
+    try:
+        return spec.handler(db, current_user, args)
+    except Exception:
+        return {"error": f"The {name} tool failed unexpectedly. Please try again."}

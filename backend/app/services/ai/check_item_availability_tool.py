@@ -4,8 +4,8 @@ from typing import Optional
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.routers.products import get_product_details, get_product_availability_data
-from .tools import ToolSpec, register_tool
+from app.routers.products import product_exists, get_product_availability_data
+from .tools import ToolSpec, register_tool, ITEM_NOT_FOUND_ERROR
 
 
 class CheckItemAvailabilityArgs(BaseModel):
@@ -21,10 +21,12 @@ def _ranges_overlap(a_start: date, a_end: date, b_start: str, b_end: str) -> boo
 def handle_check_item_availability(db: Session, current_user: dict, args: CheckItemAvailabilityArgs) -> dict:
     # A nonexistent item_id would otherwise just match zero bookings and come back
     # "available" by default — confirm the item is real before saying anything about it.
-    if get_product_details(db, args.item_id) is None:
-        return {"error": "No item found with that ID. Only use IDs that came from a previous search_items result."}
+    if not product_exists(db, args.item_id):
+        return {"error": ITEM_NOT_FOUND_ERROR}
 
     availability = get_product_availability_data(db, args.item_id)
+    if availability is None:
+        return {"error": "Could not check availability for this item right now. Please try again."}
     blocked_dates = availability["blocked_dates"]
 
     if args.start_date is None or args.end_date is None:

@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.routers.products import get_product_details
+from app.routers.products import get_products_by_ids
 from .tools import ToolSpec, register_tool
 
 
@@ -13,15 +13,9 @@ class CompareItemsArgs(BaseModel):
 
 
 def handle_compare_items(db: Session, current_user: dict, args: CompareItemsArgs) -> dict:
-    items = []
-    not_found = []
-
-    for item_id in args.item_ids:
-        product = get_product_details(db, item_id)
-        if product is None:
-            not_found.append(item_id)
-        else:
-            items.append(product)
+    items = get_products_by_ids(db, args.item_ids)
+    found_ids = {str(item["id"]) for item in items}
+    not_found = [item_id for item_id in args.item_ids if item_id not in found_ids]
 
     return {"items": items, "not_found": not_found}
 

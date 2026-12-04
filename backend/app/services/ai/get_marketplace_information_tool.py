@@ -58,9 +58,11 @@ class GetMarketplaceInformationArgs(BaseModel):
 def handle_get_marketplace_information(
     db: Session, current_user: dict, args: GetMarketplaceInformationArgs
 ) -> dict:
-    if args.topic and args.topic in MARKETPLACE_TOPICS:
-        return {args.topic: MARKETPLACE_TOPICS[args.topic]}
-    return dict(MARKETPLACE_TOPICS)
+    if args.topic is None:
+        return dict(MARKETPLACE_TOPICS)
+    if args.topic not in MARKETPLACE_TOPICS:
+        return {"error": f"Unknown topic '{args.topic}'. Valid topics: {', '.join(MARKETPLACE_TOPICS)}"}
+    return {args.topic: MARKETPLACE_TOPICS[args.topic]}
 
 
 register_tool(ToolSpec(
