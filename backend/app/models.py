@@ -25,7 +25,7 @@ from app.database import Base
 class Category(Base):
     __tablename__ = "categories"
 
-    id:          Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
+    id:          Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     name:        Mapped[str]       = mapped_column(String(255), unique=True, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -33,7 +33,7 @@ class Category(Base):
 class Profile(Base):
     __tablename__ = "profiles"
 
-    id:            Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
+    id:            Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     full_name:      Mapped[str]       = mapped_column(String(255), nullable=False)
     email:          Mapped[str]       = mapped_column(String(255), unique=True, nullable=False)
     password_hash:  Mapped[str]       = mapped_column(String(255), nullable=False)
@@ -52,12 +52,12 @@ class Profile(Base):
 class Product(Base):
     __tablename__ = "products"
 
-    id:                        Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    seller_id:                  Mapped[uuid.UUID | None] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    id:                        Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    seller_id:                  Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     title:                      Mapped[str]       = mapped_column(String(255), nullable=False)
     brand:                      Mapped[str | None] = mapped_column(String(255), nullable=True)
     description:                Mapped[str | None] = mapped_column(Text, nullable=True)
-    category_id:                 Mapped[uuid.UUID | None] = mapped_column(UUID, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
+    category_id:                 Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
     rental_price_per_day:        Mapped[float]     = mapped_column(Numeric(10, 2), nullable=False)
     security_deposit:            Mapped[float]     = mapped_column(Numeric(10, 2), nullable=False)
     condition:                   Mapped[str | None] = mapped_column(String(50), server_default=text("'good'"))
@@ -82,8 +82,8 @@ class Product(Base):
 class ProductAvailability(Base):
     __tablename__ = "product_availability"
 
-    id:         Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    product_id: Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    id:         Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
     start_date: Mapped[date]      = mapped_column(Date, nullable=False)
     end_date:   Mapped[date]      = mapped_column(Date, nullable=False)
     status:     Mapped[str]       = mapped_column(String(50), nullable=False)
@@ -97,9 +97,9 @@ class ProductAvailability(Base):
 class Booking(Base):
     __tablename__ = "bookings"
 
-    id:                Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    product_id:         Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
-    customer_id:        Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    id:                Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    product_id:         Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    customer_id:        Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
     start_date:          Mapped[date]      = mapped_column(Date, nullable=False)
     end_date:            Mapped[date]      = mapped_column(Date, nullable=False)
     total_rental_fee:    Mapped[float]     = mapped_column(Numeric(10, 2), nullable=False)
@@ -126,8 +126,8 @@ class Booking(Base):
 class Payment(Base):
     __tablename__ = "payments"
 
-    id:                     Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    booking_id:              Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False)
+    id:                     Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    booking_id:              Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False)
     amount:                  Mapped[float]     = mapped_column(Numeric(10, 2), nullable=False)
     type:                    Mapped[str]       = mapped_column(String(50), nullable=False)
     status:                  Mapped[str]       = mapped_column(String(50), nullable=False)
@@ -149,10 +149,10 @@ class Payment(Base):
 class Review(Base):
     __tablename__ = "reviews"
 
-    id:           Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    product_id:    Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
-    customer_id:    Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
-    booking_id:     Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("bookings.id", ondelete="CASCADE"), unique=True, nullable=False)
+    id:           Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    product_id:    Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    customer_id:    Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    booking_id:     Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="CASCADE"), unique=True, nullable=False)
     rating:         Mapped[int]       = mapped_column(Integer, nullable=False)
     review_text:     Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at:      Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
@@ -173,9 +173,9 @@ class Review(Base):
 class WaitingListEntry(Base):
     __tablename__ = "waiting_lists"
 
-    id:          Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    product_id:   Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
-    customer_id:   Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    id:          Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    product_id:   Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    customer_id:   Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
     status:        Mapped[str]       = mapped_column(String(50), nullable=False, server_default=text("'waiting'"))
     joined_at:      Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
@@ -192,8 +192,8 @@ class WaitingListEntry(Base):
 class Notification(Base):
     __tablename__ = "notifications"
 
-    id:         Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    user_id:     Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    id:         Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id:     Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
     title:        Mapped[str]       = mapped_column(String(255), nullable=False)
     message:      Mapped[str]       = mapped_column(Text, nullable=False)
     is_read:       Mapped[bool]      = mapped_column(Boolean, nullable=False, server_default=text("false"))
@@ -208,8 +208,8 @@ class Notification(Base):
 class ImportRequest(Base):
     __tablename__ = "import_requests"
 
-    id:                               Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    customer_id:                       Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    id:                               Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    customer_id:                       Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
     product_name:                      Mapped[str]       = mapped_column(String(255), nullable=False)
     product_description:                Mapped[str | None] = mapped_column(Text, nullable=True)
     preferred_rental_duration_days:      Mapped[int]       = mapped_column(Integer, nullable=False)
@@ -234,11 +234,11 @@ class ImportRequest(Base):
 class CargoShipment(Base):
     __tablename__ = "cargo_shipments"
 
-    id:                 Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    import_request_id:   Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("import_requests.id", ondelete="CASCADE"), nullable=False)
+    id:                 Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    import_request_id:   Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("import_requests.id", ondelete="CASCADE"), nullable=False)
     status:               Mapped[str]       = mapped_column(String(50), nullable=False, server_default=text("'purchased'"))
     tracking_notes:        Mapped[str | None] = mapped_column(Text, nullable=True)
-    cargo_manager_id:      Mapped[uuid.UUID | None] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
+    cargo_manager_id:      Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True)
     created_at:             Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     # touched by the existing fn_cargo_shipments_set_updated_at DB trigger (see db_init.py), not by the ORM
     updated_at:             Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
@@ -258,9 +258,9 @@ class CargoShipment(Base):
 class ReturnInspection(Base):
     __tablename__ = "returns_and_inspections"
 
-    id:                     Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    booking_id:              Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("bookings.id", ondelete="CASCADE"), unique=True, nullable=False)
-    warehouse_staff_id:       Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="SET NULL"), nullable=False)
+    id:                     Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    booking_id:              Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="CASCADE"), unique=True, nullable=False)
+    warehouse_staff_id:       Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=False)
     return_date:              Mapped[date]      = mapped_column(Date, nullable=False)
     condition_on_return:       Mapped[str]       = mapped_column(String(50), nullable=False)
     needs_maintenance:         Mapped[bool]      = mapped_column(Boolean, nullable=False, server_default=text("false"))
@@ -284,7 +284,7 @@ class ReturnInspection(Base):
 class DemandAnalytics(Base):
     __tablename__ = "demand_analytics"
 
-    id:             Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
+    id:             Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     search_term:     Mapped[str]       = mapped_column(String(255), nullable=False)
     was_available:    Mapped[bool]      = mapped_column(Boolean, nullable=False)
     searched_at:      Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
@@ -297,9 +297,9 @@ class DemandAnalytics(Base):
 class Wishlist(Base):
     __tablename__ = "wishlists"
 
-    id:           Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    customer_id:   Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
-    product_id:    Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    id:           Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    customer_id:   Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    product_id:    Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
     created_at:     Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
     customer: Mapped["Profile"] = relationship()
@@ -318,8 +318,8 @@ class Wishlist(Base):
 class Conversation(Base):
     __tablename__ = "chat_conversations"
 
-    id:         Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    user_id:    Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    id:         Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    user_id:    Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
     created_at: Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
 
     messages: Mapped[list["ChatMessage"]] = relationship(back_populates="conversation", cascade="all, delete-orphan")
@@ -332,8 +332,8 @@ class Conversation(Base):
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
 
-    id:              Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    conversation_id: Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("chat_conversations.id", ondelete="CASCADE"), nullable=False)
+    id:              Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    conversation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("chat_conversations.id", ondelete="CASCADE"), nullable=False)
     role:            Mapped[str]       = mapped_column(String(20), nullable=False)
     content:         Mapped[str]       = mapped_column(Text, nullable=False)
     tool_calls:       Mapped[dict | None] = mapped_column(JSONB, nullable=True)
@@ -351,9 +351,9 @@ class ChatMessage(Base):
 class ChatTask(Base):
     __tablename__ = "chat_tasks"
 
-    id:              Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, server_default=text("gen_random_uuid()"))
-    conversation_id: Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("chat_conversations.id", ondelete="CASCADE"), nullable=False)
-    message_id:       Mapped[uuid.UUID] = mapped_column(UUID, ForeignKey("chat_messages.id", ondelete="CASCADE"), nullable=False)
+    id:              Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    conversation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("chat_conversations.id", ondelete="CASCADE"), nullable=False)
+    message_id:       Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("chat_messages.id", ondelete="CASCADE"), nullable=False)
     status:           Mapped[str]       = mapped_column(String(20), nullable=False, server_default=text("'queued'"))
     result:            Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     error:              Mapped[str | None]  = mapped_column(Text, nullable=True)
