@@ -3,10 +3,10 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import text
 from pydantic import BaseModel
 from app.database import get_db
 from app.middleware.auth_middleware import get_current_user
+from app.models import Booking, Product, Payment, Profile, ProductAvailability
 from app.utils.invoice import build_invoice_pdf
 from app.utils.notifications import notify
 
@@ -21,22 +21,37 @@ class BookingCreate(BaseModel):
     end_date:   date
 
 
+def _booking_to_dict(booking: Booking, product_title: str | None = None, images: list[str] | None = None) -> dict:
+    return {
+        "id":                booking.id,
+        "product_id":        booking.product_id,
+        "customer_id":       booking.customer_id,
+        "start_date":        booking.start_date,
+        "end_date":          booking.end_date,
+        "total_rental_fee":  booking.total_rental_fee,
+        "tax":               booking.tax,
+        "security_deposit":  booking.security_deposit,
+        "total_amount":      booking.total_amount,
+        "status":            booking.status,
+        "created_at":        booking.created_at,
+        "product_title":     product_title,
+        "images":            images,
+    }
+
+
 @router.get("/")
 async def get_my_bookings(
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    result = db.execute(
-        text("""
-            SELECT b.*, p.title as product_title, p.images
-            FROM public.bookings b
-            LEFT JOIN public.products p ON b.product_id = p.id
-            WHERE b.customer_id = :customer_id
-            ORDER BY b.created_at DESC
-        """),
-        {"customer_id": current_user["id"]}
-    ).fetchall()
-    return {"data": [dict(row._mapping) for row in result]}
+    rows = (
+        db.query(Booking, Product.title, Product.images)
+        .outerjoin(Product, Booking.product_id == Product.id)
+        .filter(Booking.customer_id == current_user["id"])
+        .order_by(Booking.created_at.desc())
+        .all()
+    )
+    return {"data": [_booking_to_dict(b, title, images) for b, title, images in rows]}
 
 
 # ─────────────────────────────────────────
@@ -64,14 +79,7 @@ async def create_booking(
         )
 
     # Fetch product (server is the source of truth for pricing)
-    product = db.execute(
-        text("""
-            SELECT id, title, rental_price_per_day, security_deposit, status
-            FROM public.products
-            WHERE id = :product_id
-        """),
-        {"product_id": payload.product_id}
-    ).fetchone()
+    product = db.get(Product, payload.product_id)
 
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -83,20 +91,16 @@ async def create_booking(
         )
 
     # Prevent double-booking: reject if any active booking overlaps the range
-    overlapping_booking = db.execute(
-        text("""
-            SELECT id FROM public.bookings
-            WHERE product_id = :product_id
-              AND status IN ('confirmed', 'active', 'pending')
-              AND start_date <= :end_date
-              AND end_date   >= :start_date
-        """),
-        {
-            "product_id": payload.product_id,
-            "start_date": payload.start_date,
-            "end_date":   payload.end_date
-        }
-    ).fetchone()
+    overlapping_booking = (
+        db.query(Booking.id)
+        .filter(
+            Booking.product_id == payload.product_id,
+            Booking.status.in_(["confirmed", "active", "pending"]),
+            Booking.start_date <= payload.end_date,
+            Booking.end_date >= payload.start_date,
+        )
+        .first()
+    )
 
     if overlapping_booking:
         raise HTTPException(
@@ -105,20 +109,16 @@ async def create_booking(
         )
 
     # Reject if the range overlaps a maintenance/unavailable window
-    overlapping_maintenance = db.execute(
-        text("""
-            SELECT id FROM public.product_availability
-            WHERE product_id = :product_id
-              AND status IN ('maintenance', 'unavailable')
-              AND start_date <= :end_date
-              AND end_date   >= :start_date
-        """),
-        {
-            "product_id": payload.product_id,
-            "start_date": payload.start_date,
-            "end_date":   payload.end_date
-        }
-    ).fetchone()
+    overlapping_maintenance = (
+        db.query(ProductAvailability.id)
+        .filter(
+            ProductAvailability.product_id == payload.product_id,
+            ProductAvailability.status.in_(["maintenance", "unavailable"]),
+            ProductAvailability.start_date <= payload.end_date,
+            ProductAvailability.end_date >= payload.start_date,
+        )
+        .first()
+    )
 
     if overlapping_maintenance:
         raise HTTPException(
@@ -133,56 +133,39 @@ async def create_booking(
     security_deposit = float(product.security_deposit)
     total_amount     = round(rental_fee + tax_amount + security_deposit, 2)
 
-    result = db.execute(
-        text("""
-            INSERT INTO public.bookings
-                (product_id, customer_id, start_date, end_date,
-                 total_rental_fee, tax, security_deposit, total_amount, status)
-            VALUES
-                (:product_id, :customer_id, :start_date, :end_date,
-                 :total_rental_fee, :tax, :security_deposit, :total_amount, 'confirmed')
-            RETURNING *
-        """),
-        {
-            "product_id":       payload.product_id,
-            "customer_id":      current_user["id"],
-            "start_date":       payload.start_date,
-            "end_date":         payload.end_date,
-            "total_rental_fee": rental_fee,
-            "tax":              tax_amount,
-            "security_deposit": security_deposit,
-            "total_amount":     total_amount
-        }
+    booking = Booking(
+        product_id=payload.product_id,
+        customer_id=current_user["id"],
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        total_rental_fee=rental_fee,
+        tax=tax_amount,
+        security_deposit=security_deposit,
+        total_amount=total_amount,
+        status="confirmed",
     )
-    booking = dict(result.fetchone()._mapping)
+    db.add(booking)
+    db.flush()  # assigns booking.id without ending the transaction
 
     # Mock payment: rental fee + tax settle immediately, deposit sits in escrow
-    # until the product is returned and inspected (see returns.py for the refund).
-    db.execute(
-        text("""
-            INSERT INTO public.payments (booking_id, amount, type, status, transaction_reference)
-            VALUES (:booking_id, :amount, 'rental_fee', 'completed', :ref)
-        """),
-        {
-            "booking_id": booking["id"],
-            "amount":     rental_fee + tax_amount,
-            "ref":        f"MOCK-RENT-{booking['id']}"
-        }
-    )
-    db.execute(
-        text("""
-            INSERT INTO public.payments (booking_id, amount, type, status, transaction_reference)
-            VALUES (:booking_id, :amount, 'security_deposit', 'escrow', :ref)
-        """),
-        {
-            "booking_id": booking["id"],
-            "amount":     security_deposit,
-            "ref":        f"MOCK-DEPOSIT-{booking['id']}"
-        }
-    )
+    # until the product is returned and inspected (see warehouse.py for the refund).
+    db.add(Payment(
+        booking_id=booking.id,
+        amount=rental_fee + tax_amount,
+        type="rental_fee",
+        status="completed",
+        transaction_reference=f"MOCK-RENT-{booking.id}",
+    ))
+    db.add(Payment(
+        booking_id=booking.id,
+        amount=security_deposit,
+        type="security_deposit",
+        status="escrow",
+        transaction_reference=f"MOCK-DEPOSIT-{booking.id}",
+    ))
 
     notify(
-        db, current_user["id"], "Booking confirmed",
+        db, str(current_user["id"]), "Booking confirmed",
         f'"{product.title}" is booked for {payload.start_date} to {payload.end_date}. '
         f'Total charged: ৳{total_amount:.2f} (includes a ৳{security_deposit:.2f} refundable deposit).'
     )
@@ -191,7 +174,7 @@ async def create_booking(
 
     return {
         "message": "Booking confirmed successfully",
-        "booking": booking
+        "booking": _booking_to_dict(booking)
     }
 
 
@@ -205,25 +188,29 @@ async def get_invoice(
     current_user: dict = Depends(get_current_user),
     db:           Session = Depends(get_db)
 ):
-    booking = db.execute(
-        text("""
-            SELECT b.*, p.title as product_title, p.brand,
-                   pr.full_name as customer_name, pr.email as customer_email
-            FROM public.bookings b
-            JOIN public.products p ON b.product_id = p.id
-            JOIN public.profiles pr ON b.customer_id = pr.id
-            WHERE b.id = :id
-        """),
-        {"id": booking_id}
-    ).fetchone()
+    row = (
+        db.query(Booking, Product.title, Product.brand, Profile.full_name, Profile.email)
+        .join(Product, Booking.product_id == Product.id)
+        .join(Profile, Booking.customer_id == Profile.id)
+        .filter(Booking.id == booking_id)
+        .first()
+    )
 
-    if not booking:
+    if not row:
         raise HTTPException(status_code=404, detail="Booking not found")
+
+    booking, product_title, brand, customer_name, customer_email = row
 
     if str(booking.customer_id) != str(current_user["id"]):
         raise HTTPException(status_code=403, detail="Access denied")
 
-    pdf_bytes = build_invoice_pdf(dict(booking._mapping))
+    booking_dict = _booking_to_dict(booking)
+    booking_dict["product_title"]  = product_title
+    booking_dict["brand"]          = brand
+    booking_dict["customer_name"]  = customer_name
+    booking_dict["customer_email"] = customer_email
+
+    pdf_bytes = build_invoice_pdf(booking_dict)
 
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
