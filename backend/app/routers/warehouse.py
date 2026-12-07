@@ -1,11 +1,11 @@
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import text
 from pydantic import BaseModel
 from typing import Optional
 from app.database import get_db
 from app.middleware.auth_middleware import require_role
+from app.models import Booking, Product, Profile, ReturnInspection, Payment
 from app.utils.notifications import notify, notify_waitlist
 
 router = APIRouter()
@@ -26,23 +26,38 @@ async def get_pending_returns(
     current_user: dict = Depends(require_role("warehouse_staff", "admin")),
     db:           Session = Depends(get_db)
 ):
-    result = db.execute(
-        text("""
-            SELECT
-                b.*, p.title as product_title, p.images,
-                pr.full_name as customer_name, pr.email as customer_email
-            FROM public.bookings b
-            JOIN public.products p ON b.product_id = p.id
-            JOIN public.profiles pr ON b.customer_id = pr.id
-            WHERE b.status IN ('confirmed', 'active', 'late')
-              AND NOT EXISTS (
-                  SELECT 1 FROM public.returns_and_inspections ri WHERE ri.booking_id = b.id
-              )
-            ORDER BY b.end_date ASC
-        """)
-    ).fetchall()
+    rows = (
+        db.query(Booking, Product.title, Product.images, Profile.full_name, Profile.email)
+        .join(Product, Booking.product_id == Product.id)
+        .join(Profile, Booking.customer_id == Profile.id)
+        .filter(
+            Booking.status.in_(["confirmed", "active", "late"]),
+            ~Booking.id.in_(db.query(ReturnInspection.booking_id)),
+        )
+        .order_by(Booking.end_date.asc())
+        .all()
+    )
 
-    return {"data": [dict(row._mapping) for row in result]}
+    results = []
+    for booking, title, images, customer_name, customer_email in rows:
+        results.append({
+            "id":                booking.id,
+            "product_id":        booking.product_id,
+            "customer_id":       booking.customer_id,
+            "start_date":        booking.start_date,
+            "end_date":          booking.end_date,
+            "total_rental_fee":  booking.total_rental_fee,
+            "tax":               booking.tax,
+            "security_deposit":  booking.security_deposit,
+            "total_amount":      booking.total_amount,
+            "status":            booking.status,
+            "created_at":        booking.created_at,
+            "product_title":     title,
+            "images":            images,
+            "customer_name":     customer_name,
+            "customer_email":    customer_email,
+        })
+    return {"data": results}
 
 
 @router.get("/history")
@@ -50,19 +65,34 @@ async def get_inspection_history(
     current_user: dict = Depends(require_role("warehouse_staff", "admin")),
     db:           Session = Depends(get_db)
 ):
-    result = db.execute(
-        text("""
-            SELECT ri.*, b.product_id, p.title as product_title, pr.full_name as customer_name
-            FROM public.returns_and_inspections ri
-            JOIN public.bookings b ON ri.booking_id = b.id
-            JOIN public.products p ON b.product_id = p.id
-            JOIN public.profiles pr ON b.customer_id = pr.id
-            ORDER BY ri.created_at DESC
-            LIMIT 50
-        """)
-    ).fetchall()
+    rows = (
+        db.query(ReturnInspection, Booking.product_id, Product.title, Profile.full_name)
+        .join(Booking, ReturnInspection.booking_id == Booking.id)
+        .join(Product, Booking.product_id == Product.id)
+        .join(Profile, Booking.customer_id == Profile.id)
+        .order_by(ReturnInspection.created_at.desc())
+        .limit(50)
+        .all()
+    )
 
-    return {"data": [dict(row._mapping) for row in result]}
+    results = []
+    for ri, product_id, product_title, customer_name in rows:
+        results.append({
+            "id":                     ri.id,
+            "booking_id":             ri.booking_id,
+            "warehouse_staff_id":     ri.warehouse_staff_id,
+            "return_date":            ri.return_date,
+            "condition_on_return":    ri.condition_on_return,
+            "needs_maintenance":      ri.needs_maintenance,
+            "damage_description":     ri.damage_description,
+            "damage_penalty_amount":  ri.damage_penalty_amount,
+            "late_fee_amount":        ri.late_fee_amount,
+            "created_at":             ri.created_at,
+            "product_id":             product_id,
+            "product_title":          product_title,
+            "customer_name":          customer_name,
+        })
+    return {"data": results}
 
 
 @router.post("/returns")
@@ -77,26 +107,22 @@ async def log_return_inspection(
     if payload.damage_penalty_amount < 0:
         raise HTTPException(status_code=400, detail="Damage penalty cannot be negative")
 
-    booking = db.execute(
-        text("""
-            SELECT b.*, p.rental_price_per_day, p.title as product_title
-            FROM public.bookings b
-            JOIN public.products p ON b.product_id = p.id
-            WHERE b.id = :id
-        """),
-        {"id": payload.booking_id}
-    ).fetchone()
+    row = (
+        db.query(Booking, Product.rental_price_per_day, Product.title)
+        .join(Product, Booking.product_id == Product.id)
+        .filter(Booking.id == payload.booking_id)
+        .first()
+    )
 
-    if not booking:
+    if not row:
         raise HTTPException(status_code=404, detail="Booking not found")
+
+    booking, rental_price_per_day, product_title = row
 
     if booking.status not in ("confirmed", "active", "late"):
         raise HTTPException(status_code=400, detail="This booking has already been returned or was cancelled")
 
-    already_inspected = db.execute(
-        text("SELECT id FROM public.returns_and_inspections WHERE booking_id = :id"),
-        {"id": payload.booking_id}
-    ).fetchone()
+    already_inspected = db.query(ReturnInspection.id).filter(ReturnInspection.booking_id == payload.booking_id).first()
     if already_inspected:
         raise HTTPException(status_code=400, detail="This booking has already been inspected")
 
@@ -104,86 +130,60 @@ async def log_return_inspection(
     # price) charged for every day past the agreed return date.
     today = date.today()
     late_days = max(0, (today - booking.end_date).days)
-    late_fee_amount = round(float(booking.rental_price_per_day) * late_days, 2)
+    late_fee_amount = round(float(rental_price_per_day) * late_days, 2)
 
     if payload.damage_penalty_amount > float(booking.security_deposit):
         raise HTTPException(status_code=400, detail="Damage penalty cannot exceed the security deposit")
 
-    db.execute(
-        text("""
-            INSERT INTO public.returns_and_inspections
-                (booking_id, warehouse_staff_id, return_date, condition_on_return,
-                 needs_maintenance, damage_description, damage_penalty_amount, late_fee_amount)
-            VALUES
-                (:booking_id, :staff_id, :return_date, :condition,
-                 :needs_maintenance, :damage_description, :damage_penalty, :late_fee)
-        """),
-        {
-            "booking_id":       payload.booking_id,
-            "staff_id":         current_user["id"],
-            "return_date":      today,
-            "condition":        payload.condition_on_return,
-            "needs_maintenance": payload.needs_maintenance,
-            "damage_description": payload.damage_description,
-            "damage_penalty":   payload.damage_penalty_amount,
-            "late_fee":         late_fee_amount
-        }
-    )
+    db.add(ReturnInspection(
+        booking_id=payload.booking_id,
+        warehouse_staff_id=current_user["id"],
+        return_date=today,
+        condition_on_return=payload.condition_on_return,
+        needs_maintenance=payload.needs_maintenance,
+        damage_description=payload.damage_description,
+        damage_penalty_amount=payload.damage_penalty_amount,
+        late_fee_amount=late_fee_amount,
+    ))
 
-    db.execute(
-        text("UPDATE public.bookings SET status = 'completed' WHERE id = :id"),
-        {"id": payload.booking_id}
-    )
+    booking.status = "completed"
 
     # Security deposit settlement: refund what's left after penalties/late fees
     total_deductions = payload.damage_penalty_amount + late_fee_amount
     refund_amount     = max(0.0, float(booking.security_deposit) - total_deductions)
 
-    db.execute(
-        text("""
-            UPDATE public.payments SET status = 'refunded'
-            WHERE booking_id = :booking_id AND type = 'security_deposit'
-        """),
-        {"booking_id": payload.booking_id}
+    (
+        db.query(Payment)
+        .filter(Payment.booking_id == payload.booking_id, Payment.type == "security_deposit")
+        .update({"status": "refunded"})
     )
     if refund_amount > 0:
-        db.execute(
-            text("""
-                INSERT INTO public.payments (booking_id, amount, type, status, transaction_reference)
-                VALUES (:booking_id, :amount, 'refund', 'completed', :ref)
-            """),
-            {"booking_id": payload.booking_id, "amount": refund_amount, "ref": f"MOCK-REFUND-{payload.booking_id}"}
-        )
+        db.add(Payment(
+            booking_id=payload.booking_id, amount=refund_amount, type="refund",
+            status="completed", transaction_reference=f"MOCK-REFUND-{payload.booking_id}",
+        ))
     if late_fee_amount > 0:
-        db.execute(
-            text("""
-                INSERT INTO public.payments (booking_id, amount, type, status, transaction_reference)
-                VALUES (:booking_id, :amount, 'late_fee', 'completed', :ref)
-            """),
-            {"booking_id": payload.booking_id, "amount": late_fee_amount, "ref": f"MOCK-LATEFEE-{payload.booking_id}"}
-        )
+        db.add(Payment(
+            booking_id=payload.booking_id, amount=late_fee_amount, type="late_fee",
+            status="completed", transaction_reference=f"MOCK-LATEFEE-{payload.booking_id}",
+        ))
     if payload.damage_penalty_amount > 0:
-        db.execute(
-            text("""
-                INSERT INTO public.payments (booking_id, amount, type, status, transaction_reference)
-                VALUES (:booking_id, :amount, 'damage_penalty', 'completed', :ref)
-            """),
-            {"booking_id": payload.booking_id, "amount": payload.damage_penalty_amount, "ref": f"MOCK-PENALTY-{payload.booking_id}"}
-        )
+        db.add(Payment(
+            booking_id=payload.booking_id, amount=payload.damage_penalty_amount, type="damage_penalty",
+            status="completed", transaction_reference=f"MOCK-PENALTY-{payload.booking_id}",
+        ))
 
     # Inventory status update: back to available (and notify anyone waiting),
     # or into maintenance if it needs repairs.
     new_status = "maintenance" if payload.needs_maintenance else "available"
-    db.execute(
-        text("UPDATE public.products SET status = :status WHERE id = :id"),
-        {"status": new_status, "id": booking.product_id}
-    )
+    product = db.get(Product, booking.product_id)
+    product.status = new_status
 
     notified_count = 0
     if new_status == "available":
         notified_count = notify_waitlist(db, str(booking.product_id))
 
-    message_parts = [f'"{booking.product_title}" return processed.']
+    message_parts = [f'"{product_title}" return processed.']
     if late_fee_amount > 0:
         message_parts.append(f"Late fee charged: ৳{late_fee_amount:.2f} ({late_days} day(s) late).")
     if payload.damage_penalty_amount > 0:
