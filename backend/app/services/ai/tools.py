@@ -3,6 +3,8 @@ from typing import Callable
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
+from app.utils.log_performer import log_performer
+
 
 ToolHandler = Callable[[Session, dict, BaseModel], dict]
 
@@ -43,6 +45,7 @@ def get_tool_definitions() -> list[dict]:
     ]
 
 
+@log_performer
 def execute_tool_call(db: Session, current_user: dict, name: str, raw_arguments: dict) -> dict:
     spec = TOOL_REGISTRY.get(name)
     if spec is None:

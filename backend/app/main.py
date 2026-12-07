@@ -1,9 +1,15 @@
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import engine, test_connection
 from app.db_init import init_db_tables
 from app.routers import auth, products, bookings, imports, admin, reviews, waitlist, notifications, cargo, warehouse, wishlist, sellers
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
 
 app = FastAPI(
     title="Rentora API",
