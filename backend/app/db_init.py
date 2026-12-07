@@ -1,21 +1,28 @@
 """
-Auto-creates every table Rentora's routers expect, and seeds a starter
-product catalog, the moment the backend starts up.
+Creates every table Rentora's backend expects, from the ORM models in
+app/models.py, and seeds a starter product catalog, the moment the backend
+starts up.
 
-Why this exists: this repo ships with no models.py / migrations / schema
-file anywhere — every router (backend/app/routers/*.py) fires raw SQL at
-tables it just assumes already exist, a leftover from when it ran against
-a shared Supabase Postgres instance. Against a genuinely empty local
-database there was nothing to query, so the browse page had no products
-(no picture, no price) and every other endpoint would 500 on first use.
+The ORM models are the schema's single source of truth now — this file no
+longer hand-writes CREATE TABLE statements. Base.metadata.create_all() only
+ever creates a table that doesn't already exist (checkfirst=True by
+default), so running this against the already-populated dev database is
+safe: every existing table and its data is left exactly as it is, and only
+genuinely new tables (e.g. the chat_* ones) get created.
 
-Every statement below is idempotent (CREATE TABLE IF NOT EXISTS / ON
-CONFLICT DO NOTHING / a NOT EXISTS guard on seed rows), so this is safe
-to run on every single startup — it only ever fills in what's missing.
+Two DB-level triggers (reviews/cargo_shipments updated_at) aren't expressed
+in the ORM models and are (re)created explicitly below, same as before.
+
+Everything after that — seeding categories, test accounts, demo products,
+demo bookings/reviews, demand analytics, import requests — is unrelated to
+ORM vs. raw SQL and is untouched: it's demo-data population, idempotent via
+ON CONFLICT DO NOTHING / a NOT EXISTS guard, safe to run on every startup.
 """
 from sqlalchemy import text
 import sys
 
+from app.database import Base
+from app import models  # noqa: F401 -- import needed so Base.metadata knows about every table below
 from app.utils.auth_utils import hash_password
 
 
@@ -25,118 +32,9 @@ def init_db_tables(engine):
         with engine.begin() as conn:
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS pgcrypto;"))
 
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.categories (
-                    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    name        VARCHAR(255) UNIQUE NOT NULL,
-                    description TEXT
-                );
-            """))
+        Base.metadata.create_all(bind=engine)
 
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.profiles (
-                    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    full_name     VARCHAR(255) NOT NULL,
-                    email         VARCHAR(255) UNIQUE NOT NULL,
-                    password_hash VARCHAR(255) NOT NULL,
-                    role          VARCHAR(50) NOT NULL DEFAULT 'customer'
-                                  CHECK (role IN ('customer', 'seller', 'admin', 'warehouse_staff', 'cargo_manager')),
-                    phone_number  VARCHAR(50),
-                    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.products (
-                    id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    seller_id                UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-                    title                    VARCHAR(255) NOT NULL,
-                    brand                    VARCHAR(255),
-                    description              TEXT,
-                    category_id              UUID REFERENCES public.categories(id) ON DELETE SET NULL,
-                    rental_price_per_day     NUMERIC(10, 2) NOT NULL,
-                    security_deposit         NUMERIC(10, 2) NOT NULL,
-                    condition                VARCHAR(50) DEFAULT 'good',
-                    status                   VARCHAR(50) NOT NULL DEFAULT 'available'
-                                             CHECK (status IN ('available', 'booked', 'maintenance', 'unavailable')),
-                    average_rating           NUMERIC(3, 2) DEFAULT 0.00,
-                    review_count             INTEGER DEFAULT 0,
-                    images                   TEXT[] DEFAULT '{}',
-                    technical_specifications JSONB DEFAULT '{}'::jsonb,
-                    created_at               TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            # The CREATE TABLE above is a no-op against a database that already has a
-            # products table (true for every environment this app actually runs in -
-            # it ships with no migrations, so the table pre-dates this script). This
-            # ALTER is what actually gets review_count onto that existing table.
-            conn.execute(text("ALTER TABLE public.products ADD COLUMN IF NOT EXISTS review_count INTEGER DEFAULT 0;"))
-            conn.execute(text("ALTER TABLE public.products ADD COLUMN IF NOT EXISTS seller_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_products_category_id ON public.products (category_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_products_status ON public.products (status);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_products_seller_id ON public.products (seller_id);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.product_availability (
-                    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    product_id UUID NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
-                    start_date DATE NOT NULL,
-                    end_date   DATE NOT NULL,
-                    status     VARCHAR(50) NOT NULL CHECK (status IN ('maintenance', 'unavailable'))
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_product_availability_product_id ON public.product_availability (product_id);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.bookings (
-                    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    product_id        UUID NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
-                    customer_id       UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-                    start_date        DATE NOT NULL,
-                    end_date          DATE NOT NULL,
-                    total_rental_fee  NUMERIC(10, 2) NOT NULL,
-                    tax               NUMERIC(10, 2) NOT NULL,
-                    security_deposit  NUMERIC(10, 2) NOT NULL,
-                    total_amount      NUMERIC(10, 2) NOT NULL,
-                    status            VARCHAR(50) NOT NULL DEFAULT 'pending'
-                                      CHECK (status IN ('pending', 'confirmed', 'active', 'late', 'completed', 'cancelled')),
-                    created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_bookings_product_id ON public.bookings (product_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_bookings_customer_id ON public.bookings (customer_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_bookings_status ON public.bookings (status);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.payments (
-                    id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    booking_id             UUID NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
-                    amount                 NUMERIC(10, 2) NOT NULL,
-                    type                   VARCHAR(50) NOT NULL
-                                           CHECK (type IN ('rental_fee', 'security_deposit', 'import_fee', 'late_fee', 'damage_penalty', 'refund')),
-                    status                 VARCHAR(50) NOT NULL
-                                           CHECK (status IN ('completed', 'escrow', 'refunded')),
-                    transaction_reference  VARCHAR(255),
-                    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_payments_booking_id ON public.payments (booking_id);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.reviews (
-                    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    product_id  UUID NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
-                    customer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-                    booking_id  UUID UNIQUE NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
-                    rating      INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-                    review_text TEXT,
-                    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-                    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_reviews_product_id ON public.reviews (product_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_reviews_customer_id ON public.reviews (customer_id);"))
-
+        with engine.begin() as conn:
             conn.execute(text("""
                 CREATE OR REPLACE FUNCTION public.fn_reviews_set_updated_at()
                 RETURNS trigger LANGUAGE plpgsql AS $$
@@ -154,64 +52,6 @@ def init_db_tables(engine):
             """))
 
             conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.waiting_lists (
-                    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    product_id  UUID NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
-                    customer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-                    status      VARCHAR(50) NOT NULL DEFAULT 'waiting'
-                                CHECK (status IN ('waiting', 'notified', 'fulfilled', 'expired')),
-                    joined_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_waiting_lists_product_id ON public.waiting_lists (product_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_waiting_lists_status ON public.waiting_lists (status);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.notifications (
-                    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    user_id    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-                    title      VARCHAR(255) NOT NULL,
-                    message    TEXT NOT NULL,
-                    is_read    BOOLEAN NOT NULL DEFAULT FALSE,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON public.notifications (user_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON public.notifications (is_read);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.import_requests (
-                    id                              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    customer_id                     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-                    product_name                    VARCHAR(255) NOT NULL,
-                    product_description             TEXT,
-                    preferred_rental_duration_days  INTEGER NOT NULL,
-                    estimated_budget                NUMERIC(10, 2) NOT NULL,
-                    additional_requirements         TEXT,
-                    status                          VARCHAR(50) NOT NULL DEFAULT 'pending'
-                                                    CHECK (status IN ('pending', 'approved', 'rejected', 'more_info_needed', 'completed')),
-                    admin_notes                     TEXT,
-                    created_at                      TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_import_requests_customer_id ON public.import_requests (customer_id);"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_import_requests_status ON public.import_requests (status);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.cargo_shipments (
-                    id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    import_request_id  UUID NOT NULL REFERENCES public.import_requests(id) ON DELETE CASCADE,
-                    status              VARCHAR(50) NOT NULL DEFAULT 'purchased'
-                                        CHECK (status IN ('purchased', 'in_transit', 'customs_cleared', 'arrived')),
-                    tracking_notes      TEXT,
-                    cargo_manager_id    UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-                    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-                    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_cargo_shipments_import_request_id ON public.cargo_shipments (import_request_id);"))
-
-            conn.execute(text("""
                 CREATE OR REPLACE FUNCTION public.fn_cargo_shipments_set_updated_at()
                 RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
@@ -226,44 +66,6 @@ def init_db_tables(engine):
                 BEFORE UPDATE ON public.cargo_shipments
                 FOR EACH ROW EXECUTE FUNCTION public.fn_cargo_shipments_set_updated_at();
             """))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.returns_and_inspections (
-                    id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    booking_id             UUID UNIQUE NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
-                    warehouse_staff_id     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE SET NULL,
-                    return_date            DATE NOT NULL,
-                    condition_on_return    VARCHAR(50) NOT NULL
-                                           CHECK (condition_on_return IN ('new', 'excellent', 'good', 'fair', 'damaged')),
-                    needs_maintenance      BOOLEAN NOT NULL DEFAULT FALSE,
-                    damage_description     TEXT,
-                    damage_penalty_amount  NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-                    late_fee_amount        NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-                    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_returns_and_inspections_booking_id ON public.returns_and_inspections (booking_id);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.demand_analytics (
-                    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    search_term   VARCHAR(255) NOT NULL,
-                    was_available BOOLEAN NOT NULL,
-                    searched_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_demand_analytics_search_term ON public.demand_analytics (search_term);"))
-
-            conn.execute(text("""
-                CREATE TABLE IF NOT EXISTS public.wishlists (
-                    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                    customer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-                    product_id  UUID NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
-                    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-                    UNIQUE (customer_id, product_id)
-                );
-            """))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS idx_wishlists_customer_id ON public.wishlists (customer_id);"))
 
             print("Rentora: tables OK. Checking seed data...")
 
