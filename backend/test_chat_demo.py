@@ -4,6 +4,7 @@ import json
 from app.database import SessionLocal
 from app.services.ai import get_ai_provider, AIMessage
 from app.services.ai.tools import get_tool_definitions, execute_tool_call
+from app.services.ai.system_prompt import SYSTEM_PROMPT
 
 
 async def main():
@@ -12,6 +13,7 @@ async def main():
     tools = get_tool_definitions()
 
     messages = [
+        AIMessage(role="system", content=SYSTEM_PROMPT),
         AIMessage(role="user", content="Find me a camera to rent, then tell me more about the first one.")
     ]
 
