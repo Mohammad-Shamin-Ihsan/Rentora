@@ -1,12 +1,48 @@
-import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import or_
 from sqlalchemy.exc import DataError
 from typing import Optional
+import uuid
 from app.database import get_db
+from app.models import Product, Category, Review, Profile, Booking, ProductAvailability
 
 router = APIRouter()
+
+
+def _product_row_to_dict(product: Product, category_name: str | None) -> dict:
+    return {
+        "id":                       product.id,
+        "seller_id":                product.seller_id,
+        "title":                    product.title,
+        "brand":                    product.brand,
+        "description":              product.description,
+        "category_id":              product.category_id,
+        "rental_price_per_day":     product.rental_price_per_day,
+        "security_deposit":         product.security_deposit,
+        "condition":                product.condition,
+        "status":                   product.status,
+        "average_rating":           product.average_rating,
+        "review_count":             product.review_count,
+        "images":                   product.images,
+        "technical_specifications": product.technical_specifications,
+        "created_at":               product.created_at,
+        "category_name":            category_name,
+    }
+
+
+def _review_row_to_dict(review: Review, reviewer_name: str | None) -> dict:
+    return {
+        "id":           review.id,
+        "product_id":   review.product_id,
+        "customer_id":  review.customer_id,
+        "booking_id":   review.booking_id,
+        "rating":       review.rating,
+        "review_text":  review.review_text,
+        "created_at":   review.created_at,
+        "updated_at":   review.updated_at,
+        "reviewer_name": reviewer_name,
+    }
 
 
 # ─────────────────────────────────────────
@@ -14,10 +50,8 @@ router = APIRouter()
 # ─────────────────────────────────────────
 @router.get("/categories")
 async def get_categories(db: Session = Depends(get_db)):
-    result = db.execute(
-        text("SELECT * FROM public.categories ORDER BY name")
-    ).fetchall()
-    return {"data": [dict(row._mapping) for row in result]}
+    categories = db.query(Category).order_by(Category.name).all()
+    return {"data": [{"id": c.id, "name": c.name, "description": c.description} for c in categories]}
 
 
 # ─────────────────────────────────────────
@@ -57,125 +91,74 @@ def search_products(
     page:         int             = 1,
     limit:        int             = 12,
 ):
-    filters = ["1=1"]
-    params  = {}
+    query = db.query(Product, Category.name).outerjoin(Category, Product.category_id == Category.id)
 
     # Filter by category id
     if category_id:
-        filters.append("p.category_id = :category_id")
-        params["category_id"] = category_id
+        query = query.filter(Product.category_id == category_id)
 
     # Filter by category name
     if category:
-        filters.append("c.name ILIKE :category")
-        params["category"] = f"%{category}%"
+        query = query.filter(Category.name.ilike(f"%{category}%"))
 
     # Filter by brand
     if brand:
-        filters.append("p.brand ILIKE :brand")
-        params["brand"] = f"%{brand}%"
+        query = query.filter(Product.brand.ilike(f"%{brand}%"))
 
     # Filter by price range
     if min_price is not None:
-        filters.append("p.rental_price_per_day >= :min_price")
-        params["min_price"] = min_price
+        query = query.filter(Product.rental_price_per_day >= min_price)
 
     if max_price is not None:
-        filters.append("p.rental_price_per_day <= :max_price")
-        params["max_price"] = max_price
+        query = query.filter(Product.rental_price_per_day <= max_price)
 
     # Filter by condition
     if condition:
-        filters.append("p.condition = :condition")
-        params["condition"] = condition
+        query = query.filter(Product.condition == condition)
 
     # Filter by status (default: show only available)
     if status:
-        filters.append("p.status = :status")
-        params["status"] = status
+        query = query.filter(Product.status == status)
     else:
-        filters.append("p.status = 'available'")
+        query = query.filter(Product.status == "available")
 
     # Search by title or brand
     if search:
-        filters.append(
-            "(p.title ILIKE :search OR p.brand ILIKE :search)"
-        )
-        params["search"] = f"%{search}%"
+        search_filter = or_(Product.title.ilike(f"%{search}%"), Product.brand.ilike(f"%{search}%"))
+        query = query.filter(search_filter)
 
         # Log search to demand analytics
         try:
-            # Check if any product matched
-            check = db.execute(
-                text("""
-                    SELECT COUNT(*) FROM public.products p
-                    LEFT JOIN public.categories c ON p.category_id = c.id
-                    WHERE p.title ILIKE :term OR p.brand ILIKE :term
-                """),
-                {"term": f"%{search}%"}
-            ).scalar()
-
-            db.execute(
-                text("""
-                    INSERT INTO public.demand_analytics
-                        (search_term, was_available)
-                    VALUES (:term, :available)
-                """),
-                {
-                    "term":      search,
-                    "available": check > 0
-                }
+            matched = (
+                db.query(Product)
+                .outerjoin(Category, Product.category_id == Category.id)
+                .filter(search_filter)
+                .count()
             )
+            from app.models import DemandAnalytics
+            db.add(DemandAnalytics(search_term=search, was_available=matched > 0))
             db.commit()
         except Exception:
-            pass
+            db.rollback()
 
     # Sort
     sort_map = {
-        "newest":     "p.created_at DESC",
-        "oldest":     "p.created_at ASC",
-        "price_asc":  "p.rental_price_per_day ASC",
-        "price_desc": "p.rental_price_per_day DESC",
-        "rating":     "p.average_rating DESC",
+        "newest":     Product.created_at.desc(),
+        "oldest":     Product.created_at.asc(),
+        "price_asc":  Product.rental_price_per_day.asc(),
+        "price_desc": Product.rental_price_per_day.desc(),
+        "rating":     Product.average_rating.desc(),
     }
-    order_by = sort_map.get(sort, "p.created_at DESC")
+    order_by = sort_map.get(sort, Product.created_at.desc())
 
-    where_clause = " AND ".join(filters)
-    offset = (page - 1) * limit
-    params["limit"]  = limit
-    params["offset"] = offset
+    total = query.count()
+    rows = query.order_by(order_by).offset((page - 1) * limit).limit(limit).all()
 
-    # Get total count
-    count_result = db.execute(
-        text(f"""
-            SELECT COUNT(*)
-            FROM public.products p
-            LEFT JOIN public.categories c ON p.category_id = c.id
-            WHERE {where_clause}
-        """),
-        params
-    ).scalar()
-
-    # Get products
-    result = db.execute(
-        text(f"""
-            SELECT
-                p.*,
-                c.name as category_name
-            FROM public.products p
-            LEFT JOIN public.categories c ON p.category_id = c.id
-            WHERE {where_clause}
-            ORDER BY {order_by}
-            LIMIT :limit OFFSET :offset
-        """),
-        params
-    ).fetchall()
-
-    total_pages = (count_result + limit - 1) // limit
+    total_pages = (total + limit - 1) // limit
 
     return {
-        "data":        [dict(row._mapping) for row in result],
-        "total":       count_result,
+        "data":        [_product_row_to_dict(product, category_name) for product, category_name in rows],
+        "total":       total,
         "page":        page,
         "limit":       limit,
         "total_pages": total_pages
@@ -196,38 +179,31 @@ async def get_product(product_id: str, db: Session = Depends(get_db)):
 
 def get_product_details(db: Session, product_id: str) -> dict | None:
     try:
-        product = db.execute(
-            text("""
-                SELECT p.*, c.name as category_name
-                FROM public.products p
-                LEFT JOIN public.categories c ON p.category_id = c.id
-                WHERE p.id = :id
-            """),
-            {"id": product_id}
-        ).fetchone()
+        row = (
+            db.query(Product, Category.name)
+            .outerjoin(Category, Product.category_id == Category.id)
+            .filter(Product.id == product_id)
+            .first()
+        )
 
-        if not product:
+        if row is None:
             return None
+        product, category_name = row
 
-        product_dict = dict(product._mapping)
+        product_dict = _product_row_to_dict(product, category_name)
 
-        reviews = db.execute(
-            text("""
-                SELECT
-                    r.*,
-                    pr.full_name as reviewer_name
-                FROM public.reviews r
-                LEFT JOIN public.profiles pr ON r.customer_id = pr.id
-                WHERE r.product_id = :product_id
-                ORDER BY r.created_at DESC
-            """),
-            {"product_id": product_id}
-        ).fetchall()
+        reviews = (
+            db.query(Review, Profile.full_name)
+            .outerjoin(Profile, Review.customer_id == Profile.id)
+            .filter(Review.product_id == product_id)
+            .order_by(Review.created_at.desc())
+            .all()
+        )
     except DataError:
         db.rollback()
         return None
 
-    product_dict["reviews"] = [dict(r._mapping) for r in reviews]
+    product_dict["reviews"] = [_review_row_to_dict(review, reviewer_name) for review, reviewer_name in reviews]
     return product_dict
 
 
@@ -235,14 +211,11 @@ def product_exists(db: Session, product_id: str) -> bool:
     """A cheaper existence-only check for callers that don't need the full
     product + reviews payload (e.g. an availability check)."""
     try:
-        result = db.execute(
-            text("SELECT 1 FROM public.products WHERE id = :id"),
-            {"id": product_id}
-        ).fetchone()
+        exists = db.query(Product.id).filter(Product.id == product_id).first()
     except DataError:
         db.rollback()
         return False
-    return result is not None
+    return exists is not None
 
 
 def get_products_by_ids(db: Session, product_ids: list[str]) -> list[dict]:
@@ -260,39 +233,32 @@ def get_products_by_ids(db: Session, product_ids: list[str]) -> list[dict]:
     if not valid_ids:
         return []
 
-    products = db.execute(
-        text("""
-            SELECT p.*, c.name as category_name
-            FROM public.products p
-            LEFT JOIN public.categories c ON p.category_id = c.id
-            WHERE p.id = ANY(:ids ::uuid[])
-        """),
-        {"ids": valid_ids}
-    ).fetchall()
+    rows = (
+        db.query(Product, Category.name)
+        .outerjoin(Category, Product.category_id == Category.id)
+        .filter(Product.id.in_(valid_ids))
+        .all()
+    )
 
-    product_dicts = {str(row.id): dict(row._mapping) for row in products}
+    product_dicts = {str(product.id): _product_row_to_dict(product, category_name) for product, category_name in rows}
     for product_dict in product_dicts.values():
         product_dict["reviews"] = []
 
     if product_dicts:
-        reviews = db.execute(
-            text("""
-                SELECT
-                    r.*,
-                    pr.full_name as reviewer_name
-                FROM public.reviews r
-                LEFT JOIN public.profiles pr ON r.customer_id = pr.id
-                WHERE r.product_id = ANY(:ids ::uuid[])
-                ORDER BY r.created_at DESC
-            """),
-            {"ids": list(product_dicts.keys())}
-        ).fetchall()
-        for row in reviews:
-            key = str(row.product_id)
+        review_rows = (
+            db.query(Review, Profile.full_name)
+            .outerjoin(Profile, Review.customer_id == Profile.id)
+            .filter(Review.product_id.in_(list(product_dicts.keys())))
+            .order_by(Review.created_at.desc())
+            .all()
+        )
+        for review, reviewer_name in review_rows:
+            key = str(review.product_id)
             if key in product_dicts:
-                product_dicts[key]["reviews"].append(dict(row._mapping))
+                product_dicts[key]["reviews"].append(_review_row_to_dict(review, reviewer_name))
 
     return list(product_dicts.values())
+
 
 # ─────────────────────────────────────────
 # GET /api/products/{product_id}/availability
@@ -312,26 +278,18 @@ async def get_product_availability(
 def get_product_availability_data(db: Session, product_id: str) -> dict | None:
     try:
         # Get blocked dates from bookings
-        bookings = db.execute(
-            text("""
-                SELECT start_date, end_date, status
-                FROM public.bookings
-                WHERE product_id = :product_id
-                  AND status IN ('confirmed', 'active', 'pending')
-            """),
-            {"product_id": product_id}
-        ).fetchall()
+        bookings = (
+            db.query(Booking)
+            .filter(Booking.product_id == product_id, Booking.status.in_(["confirmed", "active", "pending"]))
+            .all()
+        )
 
         # Get maintenance dates
-        maintenance = db.execute(
-            text("""
-                SELECT start_date, end_date, status
-                FROM public.product_availability
-                WHERE product_id = :product_id
-                  AND status IN ('maintenance', 'unavailable')
-            """),
-            {"product_id": product_id}
-        ).fetchall()
+        maintenance = (
+            db.query(ProductAvailability)
+            .filter(ProductAvailability.product_id == product_id, ProductAvailability.status.in_(["maintenance", "unavailable"]))
+            .all()
+        )
     except DataError:
         db.rollback()
         return None
@@ -366,13 +324,11 @@ def get_product_availability_data(db: Session, product_id: str) -> dict | None:
 # ─────────────────────────────────────────
 @router.get("/meta/brands")
 async def get_brands(db: Session = Depends(get_db)):
-    result = db.execute(
-        text("""
-            SELECT DISTINCT brand
-            FROM public.products
-            WHERE brand IS NOT NULL
-              AND status = 'available'
-            ORDER BY brand
-        """)
-    ).fetchall()
-    return {"data": [row.brand for row in result]}
+    rows = (
+        db.query(Product.brand)
+        .filter(Product.brand.isnot(None), Product.status == "available")
+        .distinct()
+        .order_by(Product.brand)
+        .all()
+    )
+    return {"data": [row.brand for row in rows]}
