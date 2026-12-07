@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import func
 from pydantic import BaseModel
 from typing import Optional
 from app.database import get_db
 from app.middleware.auth_middleware import get_current_user
+from app.models import Review, Booking, Product, Profile
 
 router = APIRouter()
 
@@ -14,6 +15,19 @@ class ReviewCreate(BaseModel):
     booking_id: str
     rating:     int
     review_text: Optional[str] = None
+
+
+def _review_to_dict(review: Review) -> dict:
+    return {
+        "id":           review.id,
+        "product_id":   review.product_id,
+        "customer_id":  review.customer_id,
+        "booking_id":   review.booking_id,
+        "rating":       review.rating,
+        "review_text":  review.review_text,
+        "created_at":   review.created_at,
+        "updated_at":   review.updated_at,
+    }
 
 
 @router.post("/")
@@ -30,14 +44,7 @@ async def create_review(
         )
 
     # Get booking and confirm it belongs to the caller
-    booking = db.execute(
-        text("""
-            SELECT customer_id, product_id, status
-            FROM public.bookings
-            WHERE id = :booking_id
-        """),
-        {"booking_id": payload.booking_id}
-    ).fetchone()
+    booking = db.get(Booking, payload.booking_id)
 
     if not booking:
         raise HTTPException(
@@ -58,13 +65,7 @@ async def create_review(
         )
 
     # Check if review already exists
-    existing = db.execute(
-        text("""
-            SELECT id FROM public.reviews
-            WHERE booking_id = :booking_id
-        """),
-        {"booking_id": payload.booking_id}
-    ).fetchone()
+    existing = db.query(Review.id).filter(Review.booking_id == payload.booking_id).first()
 
     if existing:
         raise HTTPException(
@@ -73,42 +74,30 @@ async def create_review(
         )
 
     # Insert review
-    result = db.execute(
-        text("""
-            INSERT INTO public.reviews
-                (product_id, customer_id, booking_id, rating, review_text)
-            VALUES
-                (:product_id, :customer_id, :booking_id, :rating, :review_text)
-            RETURNING *
-        """),
-        {
-            "product_id":  payload.product_id,
-            "customer_id": booking.customer_id,
-            "booking_id":  payload.booking_id,
-            "rating":      payload.rating,
-            "review_text": payload.review_text
-        }
+    review = Review(
+        product_id=payload.product_id,
+        customer_id=booking.customer_id,
+        booking_id=payload.booking_id,
+        rating=payload.rating,
+        review_text=payload.review_text,
     )
+    db.add(review)
     db.commit()
 
     # Update average rating on product
-    db.execute(
-        text("""
-            UPDATE public.products
-            SET average_rating = (
-                SELECT ROUND(AVG(rating::DECIMAL), 2)
-                FROM public.reviews
-                WHERE product_id = :product_id
-            )
-            WHERE id = :product_id
-        """),
-        {"product_id": payload.product_id}
+    avg_rating = (
+        db.query(func.round(func.avg(Review.rating), 2))
+        .filter(Review.product_id == payload.product_id)
+        .scalar()
     )
+    product = db.get(Product, payload.product_id)
+    if product:
+        product.average_rating = avg_rating
     db.commit()
 
     return {
         "message": "Review submitted successfully",
-        "review":  dict(result.fetchone()._mapping)
+        "review":  _review_to_dict(review)
     }
 
 
@@ -117,17 +106,18 @@ async def get_product_reviews(
     product_id: str,
     db: Session = Depends(get_db)
 ):
-    result = db.execute(
-        text("""
-            SELECT
-                r.*,
-                p.full_name as reviewer_name
-            FROM public.reviews r
-            LEFT JOIN public.profiles p ON r.customer_id = p.id
-            WHERE r.product_id = :product_id
-            ORDER BY r.created_at DESC
-        """),
-        {"product_id": product_id}
-    ).fetchall()
+    rows = (
+        db.query(Review, Profile.full_name)
+        .outerjoin(Profile, Review.customer_id == Profile.id)
+        .filter(Review.product_id == product_id)
+        .order_by(Review.created_at.desc())
+        .all()
+    )
 
-    return {"data": [dict(row._mapping) for row in result]}
+    results = []
+    for review, reviewer_name in rows:
+        review_dict = _review_to_dict(review)
+        review_dict["reviewer_name"] = reviewer_name
+        results.append(review_dict)
+
+    return {"data": results}

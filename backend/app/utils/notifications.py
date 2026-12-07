@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from app.models import Notification, Product, WaitingListEntry
 
 
 def notify(db: Session, user_id: str, title: str, message: str) -> None:
@@ -9,13 +9,7 @@ def notify(db: Session, user_id: str, title: str, message: str) -> None:
     actually sent, but the event is recorded so it can be shown in the
     notifications inbox.
     """
-    db.execute(
-        text("""
-            INSERT INTO public.notifications (user_id, title, message)
-            VALUES (:user_id, :title, :message)
-        """),
-        {"user_id": user_id, "title": title, "message": message}
-    )
+    db.add(Notification(user_id=user_id, title=title, message=message))
 
 
 def notify_waitlist(db: Session, product_id: str) -> int:
@@ -24,22 +18,17 @@ def notify_waitlist(db: Session, product_id: str) -> int:
     joined, and mark them 'notified'. Returns how many were notified.
     Caller is responsible for db.commit().
     """
-    product = db.execute(
-        text("SELECT title FROM public.products WHERE id = :id"),
-        {"id": product_id}
-    ).fetchone()
+    product = db.get(Product, product_id)
 
     if not product:
         return 0
 
-    waiters = db.execute(
-        text("""
-            SELECT id, customer_id FROM public.waiting_lists
-            WHERE product_id = :product_id AND status = 'waiting'
-            ORDER BY joined_at ASC
-        """),
-        {"product_id": product_id}
-    ).fetchall()
+    waiters = (
+        db.query(WaitingListEntry)
+        .filter(WaitingListEntry.product_id == product_id, WaitingListEntry.status == "waiting")
+        .order_by(WaitingListEntry.joined_at.asc())
+        .all()
+    )
 
     for waiter in waiters:
         notify(
@@ -48,9 +37,6 @@ def notify_waitlist(db: Session, product_id: str) -> int:
             "Item now available",
             f'"{product.title}" is available again — book it before someone else does!'
         )
-        db.execute(
-            text("UPDATE public.waiting_lists SET status = 'notified' WHERE id = :id"),
-            {"id": waiter.id}
-        )
+        waiter.status = "notified"
 
     return len(waiters)
