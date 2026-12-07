@@ -4,8 +4,21 @@ from sqlalchemy.orm import Session
 from jose import JWTError
 from app.utils.auth_utils import decode_token
 from app.database import get_db
+from app.models import Profile
 
 security = HTTPBearer()
+
+def profile_to_dict(profile: Profile) -> dict:
+    return {
+        "id":            profile.id,
+        "full_name":     profile.full_name,
+        "email":         profile.email,
+        "password_hash": profile.password_hash,
+        "role":          profile.role,
+        "phone_number":  profile.phone_number,
+        "created_at":    profile.created_at,
+    }
+
 
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Security(security),
@@ -26,20 +39,15 @@ async def get_current_user(
             detail="Could not validate token"
         )
 
-    # Fetch user from database
-    from sqlalchemy import text
-    result = db.execute(
-        text("SELECT * FROM public.profiles WHERE id = :id"),
-        {"id": user_id}
-    ).fetchone()
+    profile = db.get(Profile, user_id)
 
-    if not result:
+    if not profile:
         raise HTTPException(
             status_code=404,
             detail="User not found"
         )
 
-    return dict(result._mapping)
+    return profile_to_dict(profile)
 
 
 def require_role(*roles: str):

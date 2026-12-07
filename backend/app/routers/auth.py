@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import text
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 from app.database import get_db
+from app.models import Profile
 from app.utils.auth_utils import create_access_token, hash_password, verify_password
 from app.middleware.auth_middleware import get_current_user
 
@@ -39,10 +39,7 @@ async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         )
 
     # Check if email already exists
-    existing = db.execute(
-        text("SELECT id FROM public.profiles WHERE email = :email"),
-        {"email": payload.email}
-    ).fetchone()
+    existing = db.query(Profile).filter(Profile.email == payload.email).first()
 
     if existing:
         raise HTTPException(
@@ -51,25 +48,23 @@ async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         )
 
     # Insert new user (password hashed with bcrypt before it ever reaches the DB)
-    result = db.execute(
-        text("""
-            INSERT INTO public.profiles
-                (full_name, email, password_hash, role)
-            VALUES
-                (:full_name, :email, :password, :role)
-            RETURNING
-                id, full_name, email, role, created_at
-        """),
-        {
-            "full_name": payload.full_name,
-            "email":     payload.email,
-            "password":  hash_password(payload.password),
-            "role":      payload.role
-        }
+    new_profile = Profile(
+        full_name=payload.full_name,
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+        role=payload.role,
     )
+    db.add(new_profile)
     db.commit()
+    db.refresh(new_profile)
 
-    user  = dict(result.fetchone()._mapping)
+    user = {
+        "id":         new_profile.id,
+        "full_name":  new_profile.full_name,
+        "email":      new_profile.email,
+        "role":       new_profile.role,
+        "created_at": new_profile.created_at,
+    }
     token = create_access_token({"sub": str(user["id"])})
 
     return {
@@ -84,33 +79,28 @@ async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 async def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
     # Find user by email
-    result = db.execute(
-        text("""
-            SELECT id, full_name, email, role, password_hash
-            FROM public.profiles
-            WHERE email = :email
-        """),
-        {"email": payload.email}
-    ).fetchone()
+    profile = db.query(Profile).filter(Profile.email == payload.email).first()
 
     # Email not found
-    if not result:
+    if not profile:
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
         )
-
-    user = dict(result._mapping)
 
     # Check password against its bcrypt hash
-    if not verify_password(payload.password, user["password_hash"]):
+    if not verify_password(payload.password, profile.password_hash):
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
         )
 
-    # Remove password before sending response
-    user.pop("password_hash", None)
+    user = {
+        "id":        profile.id,
+        "full_name": profile.full_name,
+        "email":     profile.email,
+        "role":      profile.role,
+    }
 
     token = create_access_token({"sub": str(user["id"])})
 
@@ -139,18 +129,17 @@ async def update_me(
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
 
-    set_clause = ", ".join(f"{field} = :{field}" for field in updates)
-    updates["id"] = current_user["id"]
-
-    result = db.execute(
-        text(f"""
-            UPDATE public.profiles
-            SET {set_clause}
-            WHERE id = :id
-            RETURNING id, full_name, email, role, phone_number, created_at
-        """),
-        updates
-    )
+    profile = db.get(Profile, current_user["id"])
+    for field, value in updates.items():
+        setattr(profile, field, value)
     db.commit()
+    db.refresh(profile)
 
-    return dict(result.fetchone()._mapping)
+    return {
+        "id":           profile.id,
+        "full_name":    profile.full_name,
+        "email":        profile.email,
+        "role":         profile.role,
+        "phone_number": profile.phone_number,
+        "created_at":   profile.created_at,
+    }
