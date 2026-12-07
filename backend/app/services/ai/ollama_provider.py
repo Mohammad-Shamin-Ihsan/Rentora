@@ -1,5 +1,6 @@
 import httpx
 from app.config import settings
+from app.utils.log_performer import log_performer
 from .base import AIProvider, AIMessage, AIResponse
 
 
@@ -9,6 +10,7 @@ class OllamaUnavailableError(Exception):
 
 class OllamaProvider(AIProvider):
 
+    @log_performer
     async def generate(self, messages: list[AIMessage], tools: list[dict] | None = None) -> AIResponse:
         payload = {
             "model": settings.ollama_model,
