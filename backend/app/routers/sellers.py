@@ -1,12 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel
 from typing import Optional
-import json
 from app.database import get_db
-from app.middleware.auth_middleware import get_current_user, require_role
+from app.middleware.auth_middleware import get_current_user, require_role, profile_to_dict
+from app.models import Product, Category, Profile
 from app.utils.notifications import notify_waitlist
 
 router = APIRouter()
@@ -31,6 +30,26 @@ class ProductStatusUpdate(BaseModel):
     status: str
 
 
+def _product_to_dict(product: Product) -> dict:
+    return {
+        "id":                       product.id,
+        "seller_id":                product.seller_id,
+        "title":                    product.title,
+        "brand":                    product.brand,
+        "description":              product.description,
+        "category_id":              product.category_id,
+        "rental_price_per_day":     product.rental_price_per_day,
+        "security_deposit":         product.security_deposit,
+        "condition":                product.condition,
+        "status":                   product.status,
+        "average_rating":           product.average_rating,
+        "review_count":             product.review_count,
+        "images":                   product.images,
+        "technical_specifications": product.technical_specifications,
+        "created_at":               product.created_at,
+    }
+
+
 @router.post("/become")
 async def become_seller(
     current_user: dict = Depends(get_current_user),
@@ -46,18 +65,16 @@ async def become_seller(
             detail="Only customer accounts can become a seller."
         )
 
-    result = db.execute(
-        text("""
-            UPDATE public.profiles SET role = 'seller' WHERE id = :id
-            RETURNING id, full_name, email, role, phone_number, created_at
-        """),
-        {"id": current_user["id"]}
-    ).fetchone()
+    profile = db.get(Profile, current_user["id"])
+    profile.role = "seller"
     db.commit()
+
+    user = profile_to_dict(profile)
+    user.pop("password_hash", None)
 
     return {
         "message": "You're now a seller! You can start listing products.",
-        "user":    dict(result._mapping)
+        "user":    user
     }
 
 
@@ -66,17 +83,19 @@ async def list_my_products(
     current_user: dict = Depends(require_role("seller")),
     db:           Session = Depends(get_db)
 ):
-    result = db.execute(
-        text("""
-            SELECT p.*, c.name as category_name
-            FROM public.products p
-            LEFT JOIN public.categories c ON p.category_id = c.id
-            WHERE p.seller_id = :seller_id
-            ORDER BY p.created_at DESC
-        """),
-        {"seller_id": current_user["id"]}
-    ).fetchall()
-    return {"data": [dict(row._mapping) for row in result]}
+    rows = (
+        db.query(Product, Category.name)
+        .outerjoin(Category, Product.category_id == Category.id)
+        .filter(Product.seller_id == current_user["id"])
+        .order_by(Product.created_at.desc())
+        .all()
+    )
+    results = []
+    for product, category_name in rows:
+        d = _product_to_dict(product)
+        d["category_name"] = category_name
+        results.append(d)
+    return {"data": results}
 
 
 @router.post("/products")
@@ -91,42 +110,29 @@ async def create_product(
     if payload.rental_price_per_day <= 0 or payload.security_deposit < 0:
         raise HTTPException(status_code=400, detail="Price must be positive and deposit cannot be negative")
 
-    category = db.execute(
-        text("SELECT id FROM public.categories WHERE id = :id"),
-        {"id": payload.category_id}
-    ).fetchone()
-
+    category = db.get(Category, payload.category_id)
     if not category:
         raise HTTPException(status_code=404, detail="Category not found")
 
-    result = db.execute(
-        text("""
-            INSERT INTO public.products
-                (seller_id, title, brand, description, category_id, rental_price_per_day,
-                 security_deposit, condition, status, images, technical_specifications)
-            VALUES
-                (:seller_id, :title, :brand, :description, :category_id, :rental_price_per_day,
-                 :security_deposit, :condition, 'available', :images, CAST(:specs AS jsonb))
-            RETURNING *
-        """),
-        {
-            "seller_id":             current_user["id"],
-            "title":                 payload.title,
-            "brand":                 payload.brand,
-            "description":           payload.description or "",
-            "category_id":           payload.category_id,
-            "rental_price_per_day":  payload.rental_price_per_day,
-            "security_deposit":      payload.security_deposit,
-            "condition":             payload.condition,
-            "images":                payload.images,
-            "specs":                 json.dumps(payload.technical_specifications),
-        }
+    product = Product(
+        seller_id=current_user["id"],
+        title=payload.title,
+        brand=payload.brand,
+        description=payload.description or "",
+        category_id=payload.category_id,
+        rental_price_per_day=payload.rental_price_per_day,
+        security_deposit=payload.security_deposit,
+        condition=payload.condition,
+        status="available",
+        images=payload.images,
+        technical_specifications=payload.technical_specifications,
     )
+    db.add(product)
     db.commit()
 
     return {
         "message": "Product listed successfully",
-        "product": dict(result.fetchone()._mapping)
+        "product": _product_to_dict(product)
     }
 
 
@@ -143,53 +149,32 @@ async def update_product(
     if payload.rental_price_per_day <= 0 or payload.security_deposit < 0:
         raise HTTPException(status_code=400, detail="Price must be positive and deposit cannot be negative")
 
-    existing = db.execute(
-        text("SELECT id FROM public.products WHERE id = :id AND seller_id = :seller_id"),
-        {"id": product_id, "seller_id": current_user["id"]}
-    ).fetchone()
-    if not existing:
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.seller_id == current_user["id"])
+        .first()
+    )
+    if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
-    category = db.execute(
-        text("SELECT id FROM public.categories WHERE id = :id"),
-        {"id": payload.category_id}
-    ).fetchone()
+    category = db.get(Category, payload.category_id)
     if not category:
         raise HTTPException(status_code=404, detail="Category not found")
 
-    result = db.execute(
-        text("""
-            UPDATE public.products
-            SET title = :title,
-                brand = :brand,
-                description = :description,
-                category_id = :category_id,
-                rental_price_per_day = :rental_price_per_day,
-                security_deposit = :security_deposit,
-                condition = :condition,
-                images = :images,
-                technical_specifications = CAST(:specs AS jsonb)
-            WHERE id = :id
-            RETURNING *
-        """),
-        {
-            "title":                 payload.title,
-            "brand":                 payload.brand,
-            "description":           payload.description or "",
-            "category_id":           payload.category_id,
-            "rental_price_per_day":  payload.rental_price_per_day,
-            "security_deposit":      payload.security_deposit,
-            "condition":             payload.condition,
-            "images":                payload.images,
-            "specs":                 json.dumps(payload.technical_specifications),
-            "id":                    product_id,
-        }
-    )
+    product.title = payload.title
+    product.brand = payload.brand
+    product.description = payload.description or ""
+    product.category_id = payload.category_id
+    product.rental_price_per_day = payload.rental_price_per_day
+    product.security_deposit = payload.security_deposit
+    product.condition = payload.condition
+    product.images = payload.images
+    product.technical_specifications = payload.technical_specifications
     db.commit()
 
     return {
         "message": "Product updated successfully",
-        "product": dict(result.fetchone()._mapping)
+        "product": _product_to_dict(product)
     }
 
 
@@ -199,18 +184,16 @@ async def delete_product(
     current_user: dict = Depends(require_role("seller")),
     db:           Session = Depends(get_db)
 ):
-    existing = db.execute(
-        text("SELECT id FROM public.products WHERE id = :id AND seller_id = :seller_id"),
-        {"id": product_id, "seller_id": current_user["id"]}
-    ).fetchone()
-    if not existing:
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.seller_id == current_user["id"])
+        .first()
+    )
+    if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
     try:
-        db.execute(
-            text("DELETE FROM public.products WHERE id = :id"),
-            {"id": product_id}
-        )
+        db.delete(product)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -232,10 +215,11 @@ async def update_my_product_status(
     if payload.status not in VALID_SELLER_STATUSES:
         raise HTTPException(status_code=400, detail=f"Status must be one of {sorted(VALID_SELLER_STATUSES)}")
 
-    product = db.execute(
-        text("SELECT id, status FROM public.products WHERE id = :id AND seller_id = :seller_id"),
-        {"id": product_id, "seller_id": current_user["id"]}
-    ).fetchone()
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.seller_id == current_user["id"])
+        .first()
+    )
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
@@ -245,13 +229,8 @@ async def update_my_product_status(
             detail="This product is currently rented out and its status can't be changed until it's returned."
         )
 
-    result = db.execute(
-        text("""
-            UPDATE public.products SET status = :status WHERE id = :id
-            RETURNING id, title, status
-        """),
-        {"status": payload.status, "id": product_id}
-    ).fetchone()
+    product.status = payload.status
+    db.flush()
 
     notified_count = 0
     if payload.status == "available":
@@ -261,6 +240,6 @@ async def update_my_product_status(
 
     return {
         "message":  f"Product status updated to '{payload.status}'",
-        "product":  dict(result._mapping),
+        "product":  {"id": product.id, "title": product.title, "status": product.status},
         "notified": notified_count
     }
