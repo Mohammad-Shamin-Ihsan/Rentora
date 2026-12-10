@@ -360,7 +360,8 @@ class ChatTask(Base):
     created_at:          Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     updated_at:           Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"), onupdate=lambda: datetime.utcnow())
 
-    message: Mapped["ChatMessage"] = relationship(back_populates="task")
+    message:      Mapped["ChatMessage"] = relationship(back_populates="task")
+    conversation: Mapped["Conversation"] = relationship()
 
     __table_args__ = (
         CheckConstraint("status IN ('queued', 'processing', 'completed', 'failed')", name="chat_tasks_status_check"),

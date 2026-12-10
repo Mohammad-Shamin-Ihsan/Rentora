@@ -37,6 +37,10 @@ class OllamaProvider(AIProvider):
             async with httpx.AsyncClient(timeout=settings.ollama_request_timeout_seconds) as client:
                 response = await client.post(f"{settings.ollama_base_url}/api/chat", json=payload)
                 response.raise_for_status()
+        except httpx.TimeoutException as exc:
+            raise OllamaUnavailableError(
+                f"AI model took longer than {settings.ollama_request_timeout_seconds}s to respond"
+            ) from exc
         except httpx.RequestError as exc:
             raise OllamaUnavailableError("Could not reach the local AI model") from exc
         except httpx.HTTPStatusError as exc:
