@@ -6,6 +6,7 @@ from app.celery_app import celery_app
 from app.database import SessionLocal
 from app.models import ChatMessage, ChatTask
 from app.services.ai import get_ai_provider, AIMessage
+from app.services.ai.response_guard import guard_response
 from app.services.ai.system_prompt import SYSTEM_PROMPT
 from app.services.ai.tools import get_tool_definitions, execute_tool_call
 
@@ -55,9 +56,10 @@ def run_chat_turn(self, task_id: str):
             response = asyncio.run(provider.generate(messages, tools=tools))
 
             if not response.tool_calls:
-                db.add(ChatMessage(conversation_id=task.conversation_id, role="assistant", content=response.content))
+                safe_content = guard_response(response.content)
+                db.add(ChatMessage(conversation_id=task.conversation_id, role="assistant", content=safe_content))
                 task.status = "completed"
-                task.result = {"content": response.content}
+                task.result = {"content": safe_content}
                 db.commit()
                 return
 

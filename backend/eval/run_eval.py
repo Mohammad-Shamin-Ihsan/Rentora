@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app.database import SessionLocal
 from app.services.ai import get_ai_provider, AIMessage
+from app.services.ai.response_guard import guard_response
 from app.services.ai.tools import execute_tool_call, get_tool_definitions
 
 from eval.cases import EvalCase, EvalResult, ToolCallRecord, build_cases
@@ -31,7 +32,7 @@ async def run_case(db, case: EvalCase) -> EvalResult:
         response = await provider.generate(messages, tools=tools)
 
         if not response.tool_calls:
-            return EvalResult(tool_calls=tool_calls, final_content=response.content)
+            return EvalResult(tool_calls=tool_calls, final_content=guard_response(response.content))
 
         messages.append(AIMessage(role="assistant", content=response.content, tool_calls=response.tool_calls))
 
