@@ -45,6 +45,12 @@ export const routes: Routes = [
       import('./pages/rentals/rentals').then(m => m.Rentals)
   },
   {
+    path: 'chat',
+    canActivate: [authGuard, notAdminGuard],
+    loadComponent: () =>
+      import('./pages/chat/chat').then(m => m.Chat)
+  },
+  {
     path: 'import',
     canActivate: [authGuard, notAdminGuard],
     loadComponent: () =>
