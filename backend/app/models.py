@@ -11,7 +11,7 @@ wider waiting_lists status set only exist in db_init.py). No business logic
 lives here; these are just typed table definitions and relationships.
 """
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from sqlalchemy import (
     Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index,
     Integer, Numeric, String, Text, UniqueConstraint, text,
@@ -358,7 +358,7 @@ class ChatTask(Base):
     result:            Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     error:              Mapped[str | None]  = mapped_column(Text, nullable=True)
     created_at:          Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"))
-    updated_at:           Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"), onupdate=lambda: datetime.utcnow())
+    updated_at:           Mapped[datetime]  = mapped_column(DateTime(timezone=True), server_default=text("now()"), onupdate=lambda: datetime.now(timezone.utc))
 
     message:      Mapped["ChatMessage"] = relationship(back_populates="task")
     conversation: Mapped["Conversation"] = relationship()

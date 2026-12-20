@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +11,15 @@ from app.models import Conversation, ChatMessage, ChatTask
 from app.tasks import run_chat_turn
 
 router = APIRouter()
+
+# Celery's redis broker does not reliably redeliver a task whose worker died
+# mid-run (confirmed in Phase 13 testing: the default redis visibility_timeout
+# is 3600s, and even past that deadline redelivery wasn't observed within
+# several minutes) -- without this, a crashed task leaves ChatTask stuck at
+# "processing" forever and the user stuck on "Thinking..." with no way out.
+# Generously above the worst case (up to 4 tool-loop iterations at up to
+# ollama_request_timeout_seconds each).
+STALE_PROCESSING_THRESHOLD = timedelta(minutes=15)
 
 
 class SendMessageRequest(BaseModel):
@@ -54,4 +64,10 @@ def get_task(task_id: UUID, current_user: dict = Depends(get_current_user), db: 
     task = db.get(ChatTask, task_id)
     if task is None or task.conversation.user_id != current_user["id"]:
         raise HTTPException(status_code=404, detail="Task not found")
+
+    if task.status == "processing" and datetime.now(timezone.utc) - task.updated_at > STALE_PROCESSING_THRESHOLD:
+        task.status = "failed"
+        task.error = "This request was interrupted and never completed. Please try sending your message again."
+        db.commit()
+
     return {"status": task.status, "result": task.result, "error": task.error}
