@@ -156,6 +156,41 @@
                     [class]="getStatusColor(req.status)">
                 {{ getStatusLabel(req.status) }}
               </span>
+
+              <form
+                *ngIf="req.status === 'pending' || req.status === 'approved'"
+                (ngSubmit)="onCancelRequest(req.id)"
+                class="flex-shrink-0"
+              >
+              <button
+                  type="submit"
+                  [disabled]="isSubmitting"
+                  class="w-full py-3 rounded-lg font-semibold text-white transition
+                  bg-gradient-to-r from-rentora-primary to-rentora-secondary
+                  hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed">
+                  @if (isSubmitting) {
+                  Canceling…
+                  } @else {
+                  Cancel Request
+                  }
+              </button>
+
+
+
+              <button
+                  type="submit"
+                  [disabled]="isSubmitting"
+                  class="w-full py-3 rounded-lg font-semibold text-white transition
+                  bg-gradient-to-r from-rentora-primary to-rentora-secondary
+                  hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed">
+                  @if (isSubmitting) {
+                  Editing…
+                  } @else {
+                  Edit  Request
+                  }
+              </button>
+              </form>
+              
             </div>
             @if (req.product_description) {
               <p class="text-sm text-rentora-muted mb-2">{{ req.product_description }}</p>

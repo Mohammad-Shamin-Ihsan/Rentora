@@ -1,0 +1,298 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Rentora Chatbot Build Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* layout: left status rail of 16 phases (done/current/pending) + a right column of stat tiles and a chronological "bugs caught" log, stacking to one column on phones */
+  :root {
+    --bg: #f6f5f1;
+    --surface: #ffffff;
+    --fg: #1b1f1d;
+    --muted: #6b7570;
+    --border: #e4e1d9;
+    --accent: #0f7a63;
+    --accent-soft: #dff0ea;
+    --warn: #b5680a;
+    --warn-soft: #fbead3;
+    --mono-bg: #eef0ec;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11140f;
+      --surface: #171b16;
+      --fg: #eef1ec;
+      --muted: #8a9490;
+      --border: #272c25;
+      --accent: #3ddcae;
+      --accent-soft: #163229;
+      --warn: #e2a24a;
+      --warn-soft: #30230f;
+      --mono-bg: #1d2219;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #11140f;
+    --surface: #171b16;
+    --fg: #eef1ec;
+    --muted: #8a9490;
+    --border: #272c25;
+    --accent: #3ddcae;
+    --accent-soft: #163229;
+    --warn: #e2a24a;
+    --warn-soft: #30230f;
+    --mono-bg: #1d2219;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Inter", system-ui, sans-serif;
+    margin: 0;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  h1, h2, h3 { font-family: "Space Grotesk", system-ui, sans-serif; margin: 0; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+
+  .wrap { max-width: 980px; margin: 0 auto; padding-block: 2.5rem 4rem; }
+
+  header.hero {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-bottom: 2.25rem;
+  }
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  header.hero h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); font-weight: 700; text-wrap: balance; }
+  header.hero p { margin: 0; color: var(--muted); font-size: 0.98rem; max-width: 46ch; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 2.5rem;
+  }
+  .stat {
+    background: var(--surface);
+    padding: 1.1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .stat .num {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 1.9rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .label { font-size: 0.8rem; color: var(--muted); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 2.25rem;
+    align-items: start;
+  }
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  section.block { min-width: 0; }
+  section.block > h2 {
+    font-size: 1.05rem;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  section.block > h2 .count { color: var(--muted); font-size: 0.85rem; font-family: "JetBrains Mono", monospace; }
+
+  /* phase rail */
+  ol.phases { list-style: none; margin: 0; padding: 0; position: relative; }
+  ol.phases::before {
+    content: "";
+    position: absolute;
+    left: 13px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    background: var(--border);
+  }
+  ol.phases li {
+    position: relative;
+    padding-left: 2.4rem;
+    padding-block: 0.55rem;
+    min-width: 0;
+  }
+  ol.phases li .dot {
+    position: absolute;
+    left: 0;
+    top: 0.6rem;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    color: var(--muted);
+    z-index: 1;
+  }
+  ol.phases li.done .dot { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  ol.phases li.current .dot { border-color: var(--accent); color: var(--accent); }
+  ol.phases li .title { font-weight: 600; font-size: 0.95rem; }
+  ol.phases li.pending .title { color: var(--muted); font-weight: 500; }
+  ol.phases li .desc { font-size: 0.82rem; color: var(--muted); margin-top: 0.1rem; }
+  ol.phases li.current .title { color: var(--accent); }
+  .tag-current {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    margin-left: 0.5rem;
+  }
+
+  /* bug log */
+  ul.bugs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+  ul.bugs li {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    min-width: 0;
+  }
+  ul.bugs li .row1 { display: flex; justify-content: space-between; gap: 0.6rem; align-items: baseline; }
+  ul.bugs li .what { font-weight: 600; font-size: 0.88rem; }
+  ul.bugs li .how {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.66rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding: 0.1rem 0.45rem;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  li .how.live { background: var(--accent-soft); color: var(--accent); }
+  li .how.review { background: var(--warn-soft); color: var(--warn); }
+  ul.bugs li .caught {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 0.3rem;
+  }
+
+  footer {
+    margin-top: 2.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    color: var(--muted);
+    min-width: 0;
+  }
+  footer .commits { font-family: "JetBrains Mono", monospace; display: flex; gap: 0.9rem; flex-wrap: wrap; }
+  footer .next b { color: var(--fg); }
+</style>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">Rentora &middot; AI Chatbot Build</div>
+    <h1>Phases 0&ndash;4 are built, tested, and pushed</h1>
+    <p>A local Ollama/Qwen3:8B chatbot for the rental marketplace, taught and built one phase at a time &mdash; nothing shipped without being run against the real database and the real model first.</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="num">4<span style="color:var(--muted)">.5</span>/16</div><div class="label">phases complete</div></div>
+    <div class="stat"><div class="num">6</div><div class="label">tools wired &amp; tested</div></div>
+    <div class="stat"><div class="num">3</div><div class="label">commits pushed</div></div>
+    <div class="stat"><div class="num">5</div><div class="label">real bugs caught pre-ship</div></div>
+  </div>
+
+  <div class="grid">
+
+    <section class="block">
+      <h2>Build phases <span class="count">5 of 16 started</span></h2>
+      <ol class="phases">
+        <li class="done"><span class="dot">0</span><div class="title">Orientation</div><div class="desc">FastAPI + raw SQL, JWT-only auth, no queue/cache/logging existed</div></li>
+        <li class="done"><span class="dot">1</span><div class="title">AI provider abstraction</div><div class="desc">Ollama wrapped behind a swappable AIProvider contract</div></li>
+        <li class="done"><span class="dot">2</span><div class="title">Why chat can't be synchronous</div><div class="desc">measured 4&ndash;6s solo vs. 6.4s+ under contention</div></li>
+        <li class="done"><span class="dot">3</span><div class="title">Queue &amp; worker reliability</div><div class="desc">Celery + Redis, acks_late proven with a real kill&nbsp;-9</div></li>
+        <li class="current"><span class="dot">4</span><div class="title">Tool calling <span class="tag-current">reviewed &amp; fixed</span></div><div class="desc">6 tools wired, code-reviewed, bugs fixed, re-tested live</div></li>
+        <li class="pending"><span class="dot">5</span><div class="title">Security model</div></li>
+        <li class="pending"><span class="dot">6</span><div class="title">Data layer (ORM decision)</div></li>
+        <li class="pending"><span class="dot">7</span><div class="title">SE principles in practice</div></li>
+        <li class="pending"><span class="dot">8</span><div class="title">Async Python mechanics</div></li>
+        <li class="pending"><span class="dot">9</span><div class="title">Caching</div></li>
+        <li class="pending"><span class="dot">10</span><div class="title">File / batch handling</div></li>
+        <li class="pending"><span class="dot">11</span><div class="title">Angular chat UI</div></li>
+        <li class="pending"><span class="dot">12</span><div class="title">Evaluation framework</div></li>
+        <li class="pending"><span class="dot">13</span><div class="title">Load &amp; reliability testing</div></li>
+        <li class="pending"><span class="dot">14</span><div class="title">Automated tests</div></li>
+        <li class="pending"><span class="dot">15</span><div class="title">Improve, re-evaluate, document</div></li>
+      </ol>
+    </section>
+
+    <section class="block">
+      <h2>Caught before shipping <span class="count">5 real issues</span></h2>
+      <ul class="bugs">
+        <li>
+          <div class="row1"><span class="what">Fake item ID read back as "available"</span><span class="how live">live test</span></div>
+          <div class="caught">Model invented a placeholder ID; the tool matched zero bookings and called that "available" instead of checking the item was real.</div>
+        </li>
+        <li>
+          <div class="row1"><span class="what">Tool registry silently empty</span><span class="how live">live test</span></div>
+          <div class="caught">Tool files only register on import &mdash; forgetting the import left the model with zero tools and no error, twice.</div>
+        </li>
+        <li>
+          <div class="row1"><span class="what">DB error misread as "fully available"</span><span class="how review">code review</span></div>
+          <div class="caught">A malformed ID hitting the availability query swallowed its own error into an empty, "nothing blocked" result.</div>
+        </li>
+        <li>
+          <div class="row1"><span class="what">One failed tool could crash the whole turn</span><span class="how review">code review</span></div>
+          <div class="caught">The tool dispatcher only caught bad arguments, not errors from inside the tool itself.</div>
+        </li>
+        <li>
+          <div class="row1"><span class="what">uuid[] cast broke the fix that found it</span><span class="how live">live test</span></div>
+          <div class="caught">Batching 5 lookups into one query needed an explicit <code class="mono" style="background:var(--mono-bg);padding:0 .3em;border-radius:4px;">::uuid[]</code> cast &mdash; and a space before it, or SQLAlchemy won't even see the parameter.</div>
+        </li>
+      </ul>
+    </section>
+
+  </div>
+
+  <footer>
+    <div class="commits">
+      <span><a href="https://github.com/Mohammad-Shamin-Ihsan/Rentora/commit/e302b82" style="color:inherit">e302b82</a></span>
+      <span><a href="https://github.com/Mohammad-Shamin-Ihsan/Rentora/commit/bc23b55" style="color:inherit">bc23b55</a></span>
+      <span><a href="https://github.com/Mohammad-Shamin-Ihsan/Rentora/commit/61deedf" style="color:inherit">61deedf</a></span>
+    </div>
+    <div class="next">Next up: <b>Phase 5 &mdash; Security model</b></div>
+  </footer>
+
+</div>

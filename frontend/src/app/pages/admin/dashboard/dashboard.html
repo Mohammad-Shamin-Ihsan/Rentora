@@ -79,6 +79,27 @@
           </button>
         </div>
       </div>
+#Task 2 admin manually makes a product unavailable
+
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-white">Product Inventory</h2>
+        <div class="flex gap-2">
+          <button (click)="statusFilter = 'pending'"
+                  class="text-xs px-3 py-1.5 rounded-lg border transition"
+                  [class]="statusFilter === 'pending'
+                    ? 'border-rentora-primary text-rentora-primary bg-rentora-primary/10'
+                    : 'border-rentora-border text-rentora-muted hover:text-white'">
+            Adjust Inventory
+          </button>
+          <button (click)="statusFilter = 'all'"
+                  class="text-xs px-3 py-1.5 rounded-lg border transition"
+                  [class]="statusFilter === 'all'
+                    ? 'border-rentora-primary text-rentora-primary bg-rentora-primary/10'
+                    : 'border-rentora-border text-rentora-muted hover:text-white'">
+            All
+          </button>
+        </div>
+      </div>
 
       @if (visibleRequests.length === 0) {
         <p class="text-rentora-muted text-sm py-8 text-center">Nothing here.</p>

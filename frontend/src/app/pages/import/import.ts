@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
 
+
 interface ImportRequest {
   id:                              string;
   product_name:                    string;
@@ -101,8 +102,10 @@ export class Import implements OnInit {
         this.cdr.detectChanges();
       }
     });
-  }
 
+
+  }
+ 
   formatPrice(price: number): string {
     return '৳' + Number(price).toLocaleString('en-BD');
   }
@@ -144,4 +147,62 @@ export class Import implements OnInit {
     };
     return map[stage] || stage;
   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+//Task 1
+
+   onReset() {
+    this.form.reset({ preferred_rental_duration_days: 7, estimated_budget: null });
+    this.errorMessage   = 'Can not reset the form. Please try again.';
+    this.successMessage = 'Successfully reset the form.';
+    this.cdr.detectChanges();
+  }
+
+
+  getUpdatedName(status: string): string {
+    return status.replace(/_/g, ' ');
+  }
+
+  getCancelButtonLabel(status: string): string {
+    const map: Record<string, string> = {
+      'pending':           'Cancel Request',
+      'approved':          'Request Cancellation',
+      'rejected':          'Request Rejection',
+      'more_info_needed':  'Cancel Request',
+      'in_progress':       'Cancel Request',
+      'completed':         'Request Completed'
+    };
+    return map[status] || 'Cancel Request';
+  }
+
+  onCancelRequest(importId: string) {
+    this.isSubmitting = true;
+    this.http.post<any>(`${this.apiUrl}/imports/${importId}/cancel`, {}).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        this.successMessage = 'Your import request has been cancelled.';
+        this.loadRequests();
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.isSubmitting = false;
+        this.errorMessage = err.error?.detail || 'Failed to cancel your request. Please try again.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
 }
+
+

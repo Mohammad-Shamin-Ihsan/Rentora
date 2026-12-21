@@ -72,6 +72,7 @@ interface ReturnForm {
   damage_penalty_amount: number | null;
 }
 
+
 const EMPTY_RETURN_FORM: ReturnForm = {
   condition_on_return: 'good',
   needs_maintenance: false,
@@ -383,4 +384,23 @@ export class Dashboard implements OnInit {
   getStatusLabel(status: string): string {
     return status.replace(/_/g, ' ');
   }
+
+
+
+ updateProductInventoryStatus() {
+    this.http.post<any>(`${this.apiUrl}/admin/update-product-inventory-status`, {}).subscribe({
+      next: () => {
+        alert('Product inventory status updated successfully.');
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        alert(err.error?.detail || 'Failed to update product inventory status.');
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+
+
+
 }
