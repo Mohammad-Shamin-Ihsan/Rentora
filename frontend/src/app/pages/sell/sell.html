@@ -9,9 +9,12 @@
     }
 
     @if (!isStaffAccount && !isSeller) {
-      <div class="rounded-2xl border border-rentora-border bg-rentora-surface p-8 text-center">
-        <span class="text-4xl">🏪</span>
-        <h1 class="text-2xl font-bold text-white mt-3 mb-1">Start Selling on Rentora</h1>
+      <div class="card-surface p-8 text-center">
+        <svg class="w-10 h-10 mx-auto text-rentora-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M3 9.75l1.5-5.25h15l1.5 5.25m-18 0v8.25A2.25 2.25 0 006 20.25h12a2.25 2.25 0 002.25-2.25V9.75m-18 0h18M9 12.75a3 3 0 106 0v-3"/>
+        </svg>
+        <h1 class="font-display text-2xl font-bold text-rentora-text mt-3 mb-1">Start Selling on Rentora</h1>
         <p class="text-rentora-muted text-sm max-w-md mx-auto mb-6">
           List your own items for rent — set your price, manage availability, and reach renters
           browsing the marketplace.
@@ -26,9 +29,7 @@
         <button
           (click)="becomeSeller()"
           [disabled]="isBecomingSeller"
-          class="px-6 py-3 rounded-xl font-semibold text-white transition
-                 bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed">
+          class="btn-pill btn-pill-primary !px-6 !py-3 disabled:opacity-50 disabled:cursor-not-allowed">
           {{ isBecomingSeller ? 'Setting up…' : 'Become a Seller' }}
         </button>
       </div>
@@ -36,22 +37,26 @@
 
     @if (!isStaffAccount && isSeller) {
 
-      <h1 class="text-2xl font-bold text-white mb-1">List a Product</h1>
+      <h1 class="font-display text-2xl font-bold text-rentora-text mb-1">List a Product</h1>
       <p class="text-rentora-muted text-sm mb-8">
         Add a new item for rent. Manage what you've already listed on
-        <a routerLink="/my-listings" class="text-rentora-primary hover:underline">My Listings</a>.
+        <a routerLink="/my-listings" class="text-rentora-accent-2 hover:underline">My Listings</a>.
       </p>
 
       @if (successMessage) {
         <div class="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3
                     text-emerald-400 text-sm flex items-center justify-between gap-3">
           <span>{{ successMessage }}</span>
-          <button (click)="successMessage = ''" class="text-emerald-400 hover:text-white transition">✕</button>
+          <button (click)="successMessage = ''" class="text-emerald-400 hover:text-rentora-text transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
         </div>
       }
 
       <!-- Product Form -->
-      <div class="rounded-2xl border border-rentora-border bg-rentora-surface p-6 sm:p-8">
+      <div class="card-surface p-6 sm:p-8">
 
         @if (formError) {
           <div class="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2
@@ -67,8 +72,8 @@
             </label>
             <input type="text" [(ngModel)]="form.title" placeholder="e.g. DJI Mavic 3 Cine Premium Combo"
                    class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                          text-white text-sm placeholder-rentora-muted outline-none
-                          focus:border-rentora-primary transition" />
+                          text-rentora-text text-sm placeholder-rentora-muted outline-none
+                          focus:border-rentora-accent transition" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -78,8 +83,8 @@
               </label>
               <input type="text" [(ngModel)]="form.brand" placeholder="e.g. DJI"
                      class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                            text-white text-sm placeholder-rentora-muted outline-none
-                            focus:border-rentora-primary transition" />
+                            text-rentora-text text-sm placeholder-rentora-muted outline-none
+                            focus:border-rentora-accent transition" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-rentora-muted uppercase tracking-wider mb-1.5">
@@ -87,7 +92,7 @@
               </label>
               <select [(ngModel)]="form.category_id"
                       class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                             text-white text-sm outline-none focus:border-rentora-primary transition">
+                             text-rentora-text text-sm outline-none focus:border-rentora-accent transition">
                 <option value="" disabled>Select…</option>
                 @for (cat of categories; track cat.id) {
                   <option [value]="cat.id">{{ cat.name }}</option>
@@ -103,8 +108,8 @@
             <textarea [(ngModel)]="form.description" rows="3"
                       placeholder="What is this item, and what's included?"
                       class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                             text-white text-sm placeholder-rentora-muted outline-none
-                             focus:border-rentora-primary transition resize-none"></textarea>
+                             text-rentora-text text-sm placeholder-rentora-muted outline-none
+                             focus:border-rentora-accent transition resize-none"></textarea>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -114,8 +119,8 @@
               </label>
               <input type="number" min="1" [(ngModel)]="form.rental_price_per_day" placeholder="4500"
                      class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                            text-white text-sm placeholder-rentora-muted outline-none
-                            focus:border-rentora-primary transition" />
+                            text-rentora-text text-sm placeholder-rentora-muted outline-none
+                            focus:border-rentora-accent transition" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-rentora-muted uppercase tracking-wider mb-1.5">
@@ -123,8 +128,8 @@
               </label>
               <input type="number" min="0" [(ngModel)]="form.security_deposit" placeholder="25000"
                      class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                            text-white text-sm placeholder-rentora-muted outline-none
-                            focus:border-rentora-primary transition" />
+                            text-rentora-text text-sm placeholder-rentora-muted outline-none
+                            focus:border-rentora-accent transition" />
             </div>
           </div>
 
@@ -134,7 +139,7 @@
             </label>
             <select [(ngModel)]="form.condition"
                     class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                           text-white text-sm outline-none focus:border-rentora-primary transition">
+                           text-rentora-text text-sm outline-none focus:border-rentora-accent transition">
               <option value="new">New</option>
               <option value="excellent">Excellent</option>
               <option value="good">Good</option>
@@ -149,17 +154,15 @@
             </label>
             <input type="text" [(ngModel)]="form.image_url" placeholder="https://images.unsplash.com/…"
                    class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                          text-white text-sm placeholder-rentora-muted outline-none
-                          focus:border-rentora-primary transition" />
+                          text-rentora-text text-sm placeholder-rentora-muted outline-none
+                          focus:border-rentora-accent transition" />
             <p class="text-xs text-rentora-muted mt-1">Paste any image link — Unsplash URLs are auto-optimized on browse.</p>
           </div>
 
           <button
             (click)="submitForm()"
             [disabled]="isSubmitting"
-            class="w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-white
-                   bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                   hover:opacity-90 transition disabled:opacity-50">
+            class="btn-pill btn-pill-primary w-full !py-2.5 text-sm disabled:opacity-50">
             {{ isSubmitting ? 'Saving…' : 'List Product' }}
           </button>
         </div>
