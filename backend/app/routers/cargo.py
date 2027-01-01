@@ -66,6 +66,7 @@ async def update_shipment_status(
         db.query(CargoShipment, ImportRequest)
         .join(ImportRequest, CargoShipment.import_request_id == ImportRequest.id)
         .filter(CargoShipment.id == shipment_id)
+        .with_for_update()  # two simultaneous "arrived" updates must not each add a product
         .first()
     )
 
@@ -73,6 +74,9 @@ async def update_shipment_status(
         raise HTTPException(status_code=404, detail="Shipment not found")
 
     shipment, req = row
+
+    if shipment.status == "arrived":
+        raise HTTPException(status_code=400, detail="This shipment has already arrived")
 
     shipment.status = payload.status
     shipment.tracking_notes = payload.tracking_notes

@@ -74,10 +74,14 @@ async def decide_import_request(
     if payload.status not in VALID_IMPORT_DECISIONS:
         raise HTTPException(status_code=400, detail=f"Status must be one of {sorted(VALID_IMPORT_DECISIONS)}")
 
-    req = db.get(ImportRequest, request_id)
+    # Row lock: two simultaneous approvals must not each create a shipment.
+    req = db.get(ImportRequest, request_id, with_for_update=True)
 
     if not req:
         raise HTTPException(status_code=404, detail="Import request not found")
+
+    if req.status not in ("pending", "more_info_needed"):
+        raise HTTPException(status_code=400, detail=f"This request has already been decided. It is '{req.status}'.")
 
     product_name = req.product_name
     customer_id  = req.customer_id
