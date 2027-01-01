@@ -432,16 +432,16 @@ export class ProductDetail implements OnInit {
 
   getStarClass(star: number): string {
     const filled = star <= (this.hoverRating || this.newRating);
-    return filled ? 'text-yellow-400' : 'text-rentora-border';
+    return filled ? 'text-rentora-accent-2' : 'text-rentora-border';
   }
 
   getConditionLabel(condition: string): string {
     const map: Record<string, string> = {
-      'new':       '✨ New',
-      'excellent': '⭐ Excellent',
-      'good':      '👍 Good',
-      'fair':      '⚠️ Fair',
-      'damaged':   '⛔ Damaged'
+      'new':       'New',
+      'excellent': 'Excellent',
+      'good':      'Good',
+      'fair':      'Fair',
+      'damaged':   'Damaged'
     };
     return map[condition] || condition;
   }

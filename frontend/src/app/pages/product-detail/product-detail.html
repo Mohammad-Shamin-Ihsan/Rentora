@@ -25,11 +25,12 @@
   <!-- Error -->
   @if (!isLoading && errorMessage) {
     <div class="max-w-7xl mx-auto px-6 py-20 text-center">
-      <p class="text-5xl mb-4">😕</p>
-      <p class="text-white text-xl font-semibold mb-2">{{ errorMessage }}</p>
-      <a routerLink="/browse"
-         class="inline-block mt-4 px-6 py-2 rounded-xl text-sm font-semibold
-                text-white bg-rentora-primary hover:opacity-90 transition">
+      <svg class="w-10 h-10 mx-auto mb-4 text-rentora-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+              d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+      <p class="text-rentora-text text-xl font-semibold mb-2">{{ errorMessage }}</p>
+      <a routerLink="/browse" class="btn-pill btn-pill-primary !px-6 !py-2 text-sm mt-4 inline-flex">
         Back to Browse
       </a>
     </div>
@@ -40,19 +41,19 @@
 
       <!-- Breadcrumb -->
       <nav class="flex items-center gap-2 text-sm text-rentora-muted mb-6">
-        <a routerLink="/"      class="hover:text-white transition">Home</a>
+        <a routerLink="/"      class="hover:text-rentora-text transition">Home</a>
         <span>/</span>
-        <a routerLink="/browse" class="hover:text-white transition">Browse</a>
+        <a routerLink="/browse" class="hover:text-rentora-text transition">Browse</a>
         <span>/</span>
         @if (product.category_name) {
           <a [routerLink]="['/browse']"
              [queryParams]="{category: product.category_name}"
-             class="hover:text-white transition">
+             class="hover:text-rentora-text transition">
             {{ product.category_name }}
           </a>
           <span>/</span>
         }
-        <span class="text-white truncate max-w-xs">{{ product.title }}</span>
+        <span class="text-rentora-text truncate max-w-xs">{{ product.title }}</span>
       </nav>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
@@ -68,7 +69,10 @@
                    class="w-full h-full object-cover"/>
             } @else {
               <div class="w-full h-full flex items-center justify-center">
-                <span class="text-8xl opacity-20">📦</span>
+                <svg class="w-16 h-16 text-rentora-muted/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M20.25 7.5l-8.25-4.5L3.75 7.5m16.5 0l-8.25 4.5m8.25-4.5v9l-8.25 4.5m0-9L3.75 7.5m8.25 4.5v9m-8.25-13.5v9l8.25 4.5"/>
+                </svg>
               </div>
             }
 
@@ -87,7 +91,7 @@
                   (click)="selectImage($index)"
                   class="w-20 h-20 rounded-xl overflow-hidden border-2 transition flex-shrink-0"
                   [class]="selectedImageIndex === $index
-                    ? 'border-rentora-primary'
+                    ? 'border-rentora-accent'
                     : 'border-rentora-border hover:border-rentora-muted'">
                   <img [src]="img" [alt]="product.title"
                        class="w-full h-full object-cover"/>
@@ -100,7 +104,7 @@
           @if (specsEntries.length > 0) {
             <div class="rounded-2xl border border-rentora-border
                         bg-rentora-surface p-6 mb-6">
-              <h2 class="text-lg font-bold text-white mb-4">
+              <h2 class="font-display text-lg font-bold text-rentora-text mb-4">
                 Technical Specifications
               </h2>
               <div class="grid grid-cols-2 gap-3">
@@ -109,7 +113,7 @@
                     <p class="text-xs text-rentora-muted capitalize mb-1">
                       {{ spec.key.replace('_', ' ') }}
                     </p>
-                    <p class="text-sm font-medium text-white">
+                    <p class="text-sm font-medium text-rentora-text">
                       {{ spec.value }}
                     </p>
                   </div>
@@ -121,7 +125,7 @@
           <!-- Description -->
           <div class="rounded-2xl border border-rentora-border
                       bg-rentora-surface p-6 mb-6">
-            <h2 class="text-lg font-bold text-white mb-3">About this item</h2>
+            <h2 class="font-display text-lg font-bold text-rentora-text mb-3">About this item</h2>
             <p class="text-rentora-muted text-sm leading-relaxed">
               {{ product.description }}
             </p>
@@ -132,14 +136,14 @@
                       bg-rentora-surface p-6">
 
             <div class="flex items-center justify-between mb-6">
-              <h2 class="text-lg font-bold text-white">Customer Reviews</h2>
+              <h2 class="font-display text-lg font-bold text-rentora-text">Customer Reviews</h2>
               @if (product.average_rating > 0) {
                 <div class="flex items-center gap-2">
                   <div class="flex">
                     @for (star of [1,2,3,4,5]; track star) {
                       <svg class="w-4 h-4"
                            [class]="star <= product.average_rating
-                             ? 'text-yellow-400' : 'text-rentora-border'"
+                             ? 'text-rentora-accent-2' : 'text-rentora-border'"
                            fill="currentColor" viewBox="0 0 20 20">
                         <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07
                                  3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588
@@ -151,7 +155,7 @@
                       </svg>
                     }
                   </div>
-                  <span class="text-white font-semibold">
+                  <span class="text-rentora-text font-semibold">
                     {{ product.average_rating | number:'1.1-1' }}
                   </span>
                   <span class="text-rentora-muted text-sm">
@@ -168,13 +172,13 @@
                   <div class="border-b border-rentora-border pb-4 last:border-0">
                     <div class="flex items-center justify-between mb-2">
                       <div class="flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-full bg-rentora-primary/20
+                        <div class="w-8 h-8 rounded-full bg-rentora-accent/20
                                     flex items-center justify-center">
-                          <span class="text-xs font-bold text-rentora-primary">
+                          <span class="text-xs font-bold text-rentora-accent-2">
                             {{ review.reviewer_name?.charAt(0) || '?' }}
                           </span>
                         </div>
-                        <span class="text-sm font-medium text-white">
+                        <span class="text-sm font-medium text-rentora-text">
                           {{ review.reviewer_name || 'Anonymous' }}
                         </span>
                       </div>
@@ -182,7 +186,7 @@
                         @for (star of [1,2,3,4,5]; track star) {
                           <svg class="w-3 h-3"
                                [class]="star <= review.rating
-                                 ? 'text-yellow-400' : 'text-rentora-border'"
+                                 ? 'text-rentora-accent-2' : 'text-rentora-border'"
                                fill="currentColor" viewBox="0 0 20 20">
                             <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07
                                      3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588
@@ -215,7 +219,7 @@
             <!-- Write Review (only for logged in users) -->
             @if (authService.isLoggedIn && !reviewSubmitted) {
               <div class="border-t border-rentora-border pt-5">
-                <h3 class="text-sm font-semibold text-white mb-3">
+                <h3 class="text-sm font-semibold text-rentora-text mb-3">
                   Write a Review
                 </h3>
 
@@ -252,18 +256,15 @@
                   placeholder="Share your experience..."
                   rows="3"
                   class="w-full px-4 py-3 rounded-xl bg-rentora-bg border
-                         border-rentora-border text-white text-sm
+                         border-rentora-border text-rentora-text text-sm
                          placeholder-rentora-muted outline-none
-                         focus:border-rentora-primary transition resize-none mb-3">
+                         focus:border-rentora-accent transition resize-none mb-3">
                 </textarea>
 
                 <button
                   (click)="submitReview()"
                   [disabled]="newRating === 0"
-                  class="px-5 py-2 rounded-xl text-sm font-semibold text-white
-                         bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                         hover:opacity-90 disabled:opacity-40
-                         disabled:cursor-not-allowed transition">
+                  class="btn-pill btn-pill-primary !px-5 !py-2 text-sm disabled:opacity-40 disabled:cursor-not-allowed">
                   Submit Review
                 </button>
               </div>
@@ -271,8 +272,11 @@
 
             @if (reviewSubmitted) {
               <div class="border-t border-rentora-border pt-5">
-                <p class="text-emerald-400 text-sm">
-                  ✅ Thank you for your review!
+                <p class="flex items-center gap-2 text-emerald-400 text-sm">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 12.75l6 6 9-13.5"/>
+                  </svg>
+                  Thank you for your review!
                 </p>
               </div>
             }
@@ -289,7 +293,7 @@
             <div class="flex items-start justify-between gap-3">
               @if (product.category_name) {
                 <span class="text-xs font-semibold px-3 py-1 rounded-full
-                             bg-rentora-primary/10 text-rentora-primary">
+                             bg-rentora-accent/10 text-rentora-accent-2">
                   {{ product.category_name }}
                 </span>
               }
@@ -308,7 +312,7 @@
                 </button>
               }
             </div>
-            <h1 class="text-2xl font-bold text-white mt-3 mb-1">
+            <h1 class="font-display text-2xl font-bold text-rentora-text mt-3 mb-1">
               {{ product.title }}
             </h1>
             @if (product.brand) {
@@ -322,7 +326,7 @@
                   @for (star of [1,2,3,4,5]; track star) {
                     <svg class="w-4 h-4"
                          [class]="star <= product.average_rating
-                           ? 'text-yellow-400' : 'text-rentora-border'"
+                           ? 'text-rentora-accent-2' : 'text-rentora-border'"
                          fill="currentColor" viewBox="0 0 20 20">
                       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07
                                3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588
@@ -346,7 +350,7 @@
           <div class="rounded-2xl border border-rentora-border
                       bg-rentora-surface p-6 mb-5">
             <div class="flex items-baseline gap-2 mb-4">
-              <span class="text-3xl font-bold text-white">
+              <span class="font-display text-3xl font-bold text-rentora-text">
                 {{ formatPrice(product.rental_price_per_day) }}
               </span>
               <span class="text-rentora-muted">/ day</span>
@@ -354,10 +358,13 @@
 
             <div class="flex gap-4 text-sm">
               <div class="flex items-center gap-2 text-rentora-muted">
-                <span>🔒</span>
+                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/>
+                </svg>
                 <span>
                   Security deposit:
-                  <span class="text-white font-medium">
+                  <span class="text-rentora-text font-medium">
                     {{ formatPrice(product.security_deposit) }}
                   </span>
                 </span>
@@ -370,7 +377,7 @@
                       bg-rentora-surface p-6 mb-5">
 
             <div class="flex items-center justify-between mb-4">
-              <h3 class="font-semibold text-white">Select Rental Dates</h3>
+              <h3 class="font-semibold text-rentora-text">Select Rental Dates</h3>
               <div class="flex gap-2">
                 <!-- Legend -->
                 <span class="flex items-center gap-1 text-xs text-rentora-muted">
@@ -389,17 +396,21 @@
             <!-- Month nav -->
             <div class="flex items-center justify-between mb-4">
               <button (click)="prevMonth()"
-                      class="p-2 rounded-lg hover:bg-rentora-bg
-                             text-rentora-muted hover:text-white transition">
-                ‹
+                      class="inline-flex items-center justify-center p-2 rounded-lg hover:bg-rentora-bg
+                             text-rentora-muted hover:text-rentora-text transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
               </button>
-              <span class="text-sm font-semibold text-white">
+              <span class="text-sm font-semibold text-rentora-text">
                 {{ monthLabel }}
               </span>
               <button (click)="nextMonth()"
-                      class="p-2 rounded-lg hover:bg-rentora-bg
-                             text-rentora-muted hover:text-white transition">
-                ›
+                      class="inline-flex items-center justify-center p-2 rounded-lg hover:bg-rentora-bg
+                             text-rentora-muted hover:text-rentora-text transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                </svg>
               </button>
             </div>
 
@@ -425,9 +436,9 @@
                     day.isBlocked && day.isPast ? 'text-rentora-border cursor-not-allowed' :
                     day.isBlocked && day.reason === 'booked' ? 'bg-red-400/10 text-red-400/50 cursor-not-allowed' :
                     day.isBlocked ? 'bg-orange-400/10 text-orange-400/50 cursor-not-allowed' :
-                    day.isStart || day.isEnd ? 'bg-rentora-primary text-white' :
-                    day.isInRange ? 'bg-rentora-primary/20 text-rentora-primary' :
-                    'text-white hover:bg-rentora-bg'
+                    day.isStart || day.isEnd ? 'bg-rentora-accent text-rentora-bg' :
+                    day.isInRange ? 'bg-rentora-accent/20 text-rentora-accent-2' :
+                    'text-rentora-text hover:bg-rentora-bg'
                   ">
                   {{ day.day }}
                 </button>
@@ -440,13 +451,13 @@
                 <div class="grid grid-cols-2 gap-3 text-sm">
                   <div class="bg-rentora-bg rounded-xl p-3">
                     <p class="text-xs text-rentora-muted mb-1">Start Date</p>
-                    <p class="text-white font-medium">
+                    <p class="text-rentora-text font-medium">
                       {{ formatDate(startDate) }}
                     </p>
                   </div>
                   <div class="bg-rentora-bg rounded-xl p-3">
                     <p class="text-xs text-rentora-muted mb-1">End Date</p>
-                    <p class="text-white font-medium">
+                    <p class="text-rentora-text font-medium">
                       {{ endDate ? formatDate(endDate) : 'Select...' }}
                     </p>
                   </div>
@@ -459,28 +470,28 @@
           @if (startDate && endDate) {
             <div class="rounded-2xl border border-rentora-border
                         bg-rentora-surface p-6 mb-5">
-              <h3 class="font-semibold text-white mb-4">Cost Summary</h3>
+              <h3 class="font-semibold text-rentora-text mb-4">Cost Summary</h3>
               <div class="space-y-2 text-sm">
                 <div class="flex justify-between">
                   <span class="text-rentora-muted">
                     {{ formatPrice(product.rental_price_per_day) }} × {{ rentalDays }} days
                   </span>
-                  <span class="text-white">{{ formatPrice(rentalFee) }}</span>
+                  <span class="text-rentora-text">{{ formatPrice(rentalFee) }}</span>
                 </div>
                 <div class="flex justify-between">
                   <span class="text-rentora-muted">Tax (5%)</span>
-                  <span class="text-white">{{ formatPrice(taxAmount) }}</span>
+                  <span class="text-rentora-text">{{ formatPrice(taxAmount) }}</span>
                 </div>
                 <div class="flex justify-between">
                   <span class="text-rentora-muted">Security Deposit</span>
-                  <span class="text-white">
+                  <span class="text-rentora-text">
                     {{ formatPrice(product.security_deposit) }}
                   </span>
                 </div>
                 <div class="border-t border-rentora-border pt-2 mt-2
                             flex justify-between font-bold">
-                  <span class="text-white">Total Due</span>
-                  <span class="text-rentora-primary text-lg">
+                  <span class="text-rentora-text">Total Due</span>
+                  <span class="text-rentora-accent-2 text-lg">
                     {{ formatPrice(totalAmount) }}
                   </span>
                 </div>
@@ -494,7 +505,12 @@
           <!-- ── CTA Button ── -->
           @if (bookingConfirmed) {
             <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-center">
-              <p class="text-emerald-400 font-semibold">✅ Booking confirmed!</p>
+              <p class="flex items-center justify-center gap-2 text-emerald-400 font-semibold">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 12.75l6 6 9-13.5"/>
+                </svg>
+                Booking confirmed!
+              </p>
               <p class="text-rentora-muted text-sm mt-1">
                 View it anytime from your rental history.
               </p>
@@ -509,10 +525,8 @@
               <button
                 (click)="reserveNow()"
                 [disabled]="!startDate || !endDate || isBooking"
-                class="w-full py-4 rounded-2xl font-bold text-white text-lg
-                       bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                       hover:opacity-90 disabled:opacity-40
-                       disabled:cursor-not-allowed transition">
+                class="btn-pill btn-pill-primary w-full !py-4 text-lg font-bold
+                       disabled:opacity-40 disabled:cursor-not-allowed">
                 @if (isBooking) {
                   Booking...
                 } @else if (!startDate || !endDate) {
@@ -523,9 +537,7 @@
               </button>
             } @else {
               <a routerLink="/login"
-                 class="w-full py-4 rounded-2xl font-bold text-white text-lg
-                        bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                        hover:opacity-90 transition block text-center">
+                 class="btn-pill btn-pill-primary w-full !py-4 text-lg font-bold">
                 Log In to Book
               </a>
             }
@@ -533,7 +545,7 @@
             <!-- Product unavailable — show waitlist -->
             <div class="rounded-2xl border border-rentora-border
                         bg-rentora-surface p-5">
-              <p class="text-white font-semibold mb-1">
+              <p class="text-rentora-text font-semibold mb-1">
                 Currently Unavailable
               </p>
               <p class="text-rentora-muted text-sm mb-4">
@@ -545,22 +557,22 @@
                 </div>
               }
               @if (joinedWaitlist) {
-                <p class="text-emerald-400 text-sm">
-                  ✅ You're on the waitlist! We'll notify you here when it's available.
+                <p class="flex items-center gap-2 text-emerald-400 text-sm">
+                  <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 12.75l6 6 9-13.5"/>
+                  </svg>
+                  You're on the waitlist! We'll notify you here when it's available.
                 </p>
               } @else if (authService.isLoggedIn) {
                 <button
                   (click)="joinWaitlist()"
                   [disabled]="isJoiningWaitlist"
-                  class="w-full px-4 py-2 rounded-xl text-sm font-semibold
-                         text-white bg-rentora-primary
-                         hover:opacity-90 transition disabled:opacity-50">
+                  class="btn-pill btn-pill-primary w-full !px-4 !py-2 text-sm disabled:opacity-50">
                   @if (isJoiningWaitlist) { Joining… } @else { Notify Me }
                 </button>
               } @else {
                 <a routerLink="/login"
-                   class="block w-full text-center px-4 py-2 rounded-xl text-sm font-semibold
-                          text-white bg-rentora-primary hover:opacity-90 transition">
+                   class="btn-pill btn-pill-primary w-full !px-4 !py-2 text-sm">
                   Log In to Join Waitlist
                 </a>
               }
