@@ -1,11 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel
 from typing import Optional
 from app.database import get_db
 from app.middleware.auth_middleware import get_current_user, require_role, profile_to_dict
-from app.models import Product, Category, Profile
+from app.models import Booking, Product, Category, Profile
 from app.utils.notifications import notify_waitlist
 
 router = APIRouter()
@@ -192,15 +191,15 @@ async def delete_product(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
-    try:
-        db.delete(product)
-        db.commit()
-    except IntegrityError:
-        db.rollback()
+    # The bookings FK is ON DELETE CASCADE, so the database won't stop this for us.
+    if db.query(Booking.id).filter(Booking.product_id == product_id).first():
         raise HTTPException(
             status_code=400,
             detail="This product can't be deleted because it has booking history. Set it to maintenance instead."
         )
+
+    db.delete(product)
+    db.commit()
 
     return {"message": "Product deleted successfully"}
 
