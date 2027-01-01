@@ -1,7 +1,7 @@
 <div class="min-h-screen bg-rentora-bg text-rentora-text">
   <div class="max-w-3xl mx-auto px-6 py-10 flex flex-col" style="height: calc(100vh - 4rem);">
 
-    <h1 class="text-2xl font-bold text-white mb-1">Rentora Assistant</h1>
+    <h1 class="font-display text-2xl font-bold text-rentora-text mb-1">Rentora Assistant</h1>
     <p class="text-rentora-muted text-sm mb-6">
       Ask about items to rent, availability, or your rental applications.
     </p>
@@ -13,11 +13,14 @@
     }
 
     <!-- Messages -->
-    <div class="flex-1 overflow-y-auto rounded-2xl border border-rentora-border bg-rentora-surface p-5 space-y-4">
+    <div class="card-surface flex-1 overflow-y-auto p-5 space-y-4">
 
       @if (messages.length === 0 && !isWaiting) {
         <div class="text-center py-16">
-          <p class="text-4xl mb-3">💬</p>
+          <svg class="w-10 h-10 mx-auto mb-3 text-rentora-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/>
+          </svg>
           <p class="text-rentora-muted text-sm">
             Try: "Find me a camera to rent" or "What's your return policy?"
           </p>
@@ -28,10 +31,8 @@
         <div class="flex" [class.justify-end]="m.role === 'user'">
           <div
             class="max-w-[80%] rounded-2xl px-4 py-3 text-sm whitespace-pre-wrap"
-            [class.bg-gradient-to-r]="m.role === 'user'"
-            [class.from-rentora-primary]="m.role === 'user'"
-            [class.to-rentora-secondary]="m.role === 'user'"
-            [class.text-white]="m.role === 'user'"
+            [class.bg-rentora-accent]="m.role === 'user'"
+            [class.text-rentora-bg]="m.role === 'user'"
             [class.bg-rentora-bg]="m.role === 'assistant'"
             [class.text-rentora-text]="m.role === 'assistant'"
             [class.bg-red-500/10]="m.role === 'error'"
@@ -63,13 +64,11 @@
         [disabled]="isWaiting || !conversationId"
         placeholder="Type a message…"
         class="flex-1 rounded-xl bg-rentora-surface border border-rentora-border px-4 py-3 text-sm
-               text-white placeholder:text-rentora-muted focus:outline-none focus:border-rentora-primary" />
+               text-rentora-text placeholder:text-rentora-muted focus:outline-none focus:border-rentora-accent" />
       <button
         type="submit"
         [disabled]="isWaiting || !draft.trim() || !conversationId"
-        class="px-5 py-3 rounded-xl text-sm font-semibold text-white
-               bg-gradient-to-r from-rentora-primary to-rentora-secondary
-               hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed">
+        class="btn-pill btn-pill-primary !px-5 !py-3 text-sm disabled:opacity-40 disabled:cursor-not-allowed">
         Send
       </button>
     </form>
