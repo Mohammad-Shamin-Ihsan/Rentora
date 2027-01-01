@@ -218,14 +218,16 @@ export class Browse implements OnInit {
   }
 
   getConditionBadge(condition: string): string {
+    // Hierarchy via opacity, not a new hue per state (craft rule) -- only
+    // "damaged" breaks the monochrome, since that's a real warning, not taste.
     const map: Record<string, string> = {
-      'new':       'bg-emerald-400/10 text-emerald-400 border-emerald-400/20',
-      'excellent': 'bg-blue-400/10 text-blue-400 border-blue-400/20',
-      'good':      'bg-yellow-400/10 text-yellow-400 border-yellow-400/20',
-      'fair':      'bg-orange-400/10 text-orange-400 border-orange-400/20',
+      'new':       'bg-white/10 text-rentora-text border-white/10',
+      'excellent': 'bg-white/10 text-rentora-text border-white/10',
+      'good':      'bg-white/5 text-rentora-muted border-white/10',
+      'fair':      'bg-white/5 text-rentora-muted border-white/10',
       'damaged':   'bg-red-400/10 text-red-400 border-red-400/20'
     };
-    return map[condition] || 'bg-gray-400/10 text-gray-400';
+    return map[condition] || 'bg-white/5 text-rentora-muted border-white/10';
   }
 
   // ── Wishlist ───────────────────────────────

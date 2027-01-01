@@ -3,7 +3,7 @@
 
     <!-- ── Page Header ── -->
     <div class="mb-6">
-      <h1 class="text-3xl font-bold text-white">
+      <h1 class="font-display text-3xl font-bold tracking-tight text-rentora-text">
         @if (selectedCategory) { {{ selectedCategory }} }
         @else { Browse All Rentals }
       </h1>
@@ -28,14 +28,16 @@
         (input)="onSearchInput()"
         placeholder="Search products by name or brand..."
         class="w-full pl-12 pr-4 py-3 rounded-xl bg-rentora-surface border
-               border-rentora-border text-white placeholder-rentora-muted
-               outline-none focus:border-rentora-primary transition"
+               border-rentora-border text-rentora-text placeholder-rentora-muted
+               outline-none focus:border-rentora-accent transition"
       />
       @if (searchQuery) {
         <button (click)="searchQuery = ''; loadProducts()"
                 class="absolute right-4 top-1/2 -translate-y-1/2
-                       text-rentora-muted hover:text-white transition">
-          ✕
+                       text-rentora-muted hover:text-rentora-text transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
         </button>
       }
     </div>
@@ -44,15 +46,14 @@
 
       <!-- ── Sidebar Filters ── -->
       <aside class="w-64 flex-shrink-0 hidden lg:block">
-        <div class="bg-rentora-surface border border-rentora-border
-                    rounded-2xl p-5 sticky top-20">
+        <div class="card-surface p-5 sticky top-20">
 
           <!-- Filter Header -->
           <div class="flex items-center justify-between mb-5">
-            <h2 class="font-semibold text-white">Filters</h2>
+            <h2 class="font-display font-semibold text-rentora-text">Filters</h2>
             @if (activeFilterCount > 0) {
               <button (click)="clearFilters()"
-                      class="text-xs text-rentora-primary hover:underline">
+                      class="text-xs text-rentora-accent hover:underline">
                 Clear all ({{ activeFilterCount }})
               </button>
             }
@@ -69,8 +70,8 @@
                 (click)="selectedCategory = ''; applyFilters()"
                 class="w-full text-left px-3 py-2 rounded-lg text-sm transition"
                 [class]="selectedCategory === ''
-                  ? 'bg-rentora-primary/10 text-rentora-primary'
-                  : 'text-rentora-muted hover:text-white hover:bg-rentora-bg'">
+                  ? 'bg-rentora-accent/10 text-rentora-accent-2'
+                  : 'text-rentora-muted hover:text-rentora-text hover:bg-rentora-bg'">
                 All Categories
               </button>
               @for (cat of categories; track cat.id) {
@@ -78,8 +79,8 @@
                   (click)="selectedCategory = cat.name; applyFilters()"
                   class="w-full text-left px-3 py-2 rounded-lg text-sm transition"
                   [class]="selectedCategory === cat.name
-                    ? 'bg-rentora-primary/10 text-rentora-primary'
-                    : 'text-rentora-muted hover:text-white hover:bg-rentora-bg'">
+                    ? 'bg-rentora-accent/10 text-rentora-accent-2'
+                    : 'text-rentora-muted hover:text-rentora-text hover:bg-rentora-bg'">
                   {{ cat.name }}
                 </button>
               }
@@ -98,18 +99,18 @@
                 [(ngModel)]="minPrice"
                 placeholder="Min"
                 class="w-full px-3 py-2 rounded-lg bg-rentora-bg border
-                       border-rentora-border text-white text-sm
+                       border-rentora-border text-rentora-text text-sm
                        placeholder-rentora-muted outline-none
-                       focus:border-rentora-primary transition"
+                       focus:border-rentora-accent transition"
               />
               <input
                 type="number"
                 [(ngModel)]="maxPrice"
                 placeholder="Max"
                 class="w-full px-3 py-2 rounded-lg bg-rentora-bg border
-                       border-rentora-border text-white text-sm
+                       border-rentora-border text-rentora-text text-sm
                        placeholder-rentora-muted outline-none
-                       focus:border-rentora-primary transition"
+                       focus:border-rentora-accent transition"
               />
             </div>
           </div>
@@ -124,8 +125,8 @@
               <select
                 [(ngModel)]="selectedBrand"
                 class="w-full px-3 py-2 rounded-lg bg-rentora-bg border
-                       border-rentora-border text-white text-sm
-                       outline-none focus:border-rentora-primary transition">
+                       border-rentora-border text-rentora-text text-sm
+                       outline-none focus:border-rentora-accent transition">
                 <option value="">All Brands</option>
                 @for (brand of brands; track brand) {
                   <option [value]="brand">{{ brand }}</option>
@@ -146,8 +147,8 @@
                   (click)="selectedCondition = cond.value; applyFilters()"
                   class="w-full text-left px-3 py-2 rounded-lg text-sm transition"
                   [class]="selectedCondition === cond.value
-                    ? 'bg-rentora-primary/10 text-rentora-primary'
-                    : 'text-rentora-muted hover:text-white hover:bg-rentora-bg'">
+                    ? 'bg-rentora-accent/10 text-rentora-accent-2'
+                    : 'text-rentora-muted hover:text-rentora-text hover:bg-rentora-bg'">
                   {{ cond.label }}
                 </button>
               }
@@ -157,9 +158,7 @@
           <!-- Apply Button -->
           <button
             (click)="applyFilters()"
-            class="w-full py-2.5 rounded-xl text-sm font-semibold text-white
-                   bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                   hover:opacity-90 transition">
+            class="btn-pill btn-pill-primary w-full !py-2.5 text-sm">
             Apply Filters
           </button>
 
@@ -175,15 +174,15 @@
           <button
             (click)="isMobileFilterOpen = !isMobileFilterOpen"
             class="lg:hidden flex items-center gap-2 px-4 py-2 rounded-lg
-                   border border-rentora-border text-sm text-white
-                   hover:border-rentora-primary transition">
+                   border border-rentora-border text-sm text-rentora-text
+                   hover:border-rentora-accent transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round"
                     stroke-width="2" d="M3 4h18M7 8h10M11 12h6"/>
             </svg>
             Filters
             @if (activeFilterCount > 0) {
-              <span class="bg-rentora-primary text-white text-xs
+              <span class="bg-rentora-accent text-rentora-bg text-xs
                            rounded-full w-5 h-5 flex items-center justify-center">
                 {{ activeFilterCount }}
               </span>
@@ -197,8 +196,8 @@
               [(ngModel)]="sortBy"
               (change)="onSortChange()"
               class="px-3 py-2 rounded-lg bg-rentora-surface border
-                     border-rentora-border text-white text-sm
-                     outline-none focus:border-rentora-primary transition">
+                     border-rentora-border text-rentora-text text-sm
+                     outline-none focus:border-rentora-accent transition">
               @for (opt of sortOptions; track opt.value) {
                 <option [value]="opt.value">{{ opt.label }}</option>
               }
@@ -210,8 +209,7 @@
         @if (isLoading) {
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
             @for (i of [1,2,3,4,5,6]; track i) {
-              <div class="rounded-2xl border border-rentora-border
-                          bg-rentora-surface overflow-hidden animate-pulse">
+              <div class="card-surface overflow-hidden animate-pulse">
                 <div class="h-52 bg-rentora-border"></div>
                 <div class="p-4 space-y-3">
                   <div class="h-4 bg-rentora-border rounded w-3/4"></div>
@@ -231,10 +229,8 @@
         @if (!isLoading && products.length > 0) {
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
             @for (product of products; track product.id) {
-              <div class="group rounded-2xl border border-rentora-border
-                          bg-rentora-surface overflow-hidden
-                          hover:border-rentora-primary/50 transition-all
-                          hover:shadow-xl hover:shadow-rentora-primary/10">
+              <div class="group card-surface overflow-hidden
+                          hover:border-rentora-accent/40 transition-all">
 
                 <!-- Image -->
                 <div class="relative h-52 bg-rentora-bg overflow-hidden">
@@ -247,7 +243,10 @@
                     />
                   } @else {
                     <div class="w-full h-full flex items-center justify-center">
-                      <span class="text-5xl opacity-20">📦</span>
+                      <svg class="w-12 h-12 text-rentora-muted/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                              d="M20.25 7.5l-8.25-4.5L3.75 7.5m16.5 0l-8.25 4.5m8.25-4.5v9l-8.25 4.5m0-9L3.75 7.5m8.25 4.5v9m-8.25-13.5v9l8.25 4.5"/>
+                      </svg>
                     </div>
                   }
 
@@ -283,7 +282,7 @@
 
                 <!-- Info -->
                 <div class="p-4">
-                  <h3 class="font-semibold text-white text-sm leading-snug
+                  <h3 class="font-semibold text-rentora-text text-sm leading-snug
                              mb-1 line-clamp-2">
                     {{ product.title }}
                   </h3>
@@ -296,7 +295,7 @@
 
                   @if (product.category_name) {
                     <span class="inline-block text-xs px-2 py-0.5 rounded-full
-                                 bg-rentora-primary/10 text-rentora-primary mb-3">
+                                 bg-rentora-accent/10 text-rentora-accent-2 mb-3">
                       {{ product.category_name }}
                     </span>
                   }
@@ -307,7 +306,7 @@
                       @for (star of [1,2,3,4,5]; track star) {
                         <svg class="w-3 h-3"
                              [class]="star <= product.average_rating
-                               ? 'text-yellow-400' : 'text-rentora-border'"
+                               ? 'text-rentora-accent-2' : 'text-rentora-border'"
                              fill="currentColor" viewBox="0 0 20 20">
                           <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07
                                    3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588
@@ -328,7 +327,7 @@
                   <div class="flex items-center justify-between mt-3 pt-3
                               border-t border-rentora-border">
                     <div>
-                      <span class="text-white font-bold">
+                      <span class="text-rentora-text font-bold">
                         {{ formatPrice(product.rental_price_per_day) }}
                       </span>
                       <span class="text-rentora-muted text-xs"> / day</span>
@@ -337,10 +336,7 @@
                       </p>
                     </div>
                     <a [routerLink]="['/products', product.id]"
-                       class="px-4 py-2 rounded-xl text-xs font-semibold
-                              text-white bg-gradient-to-r
-                              from-rentora-primary to-rentora-secondary
-                              hover:opacity-90 transition">
+                       class="btn-pill btn-pill-primary !px-4 !py-2 text-xs">
                       Rent Now
                     </a>
                   </div>
@@ -356,10 +352,12 @@
               <button
                 (click)="goToPage(currentPage - 1)"
                 [disabled]="currentPage === 1"
-                class="px-3 py-2 rounded-lg border border-rentora-border
-                       text-rentora-muted hover:text-white hover:border-white
+                class="inline-flex items-center justify-center px-3 py-2 rounded-lg border border-rentora-border
+                       text-rentora-muted hover:text-rentora-text hover:border-rentora-text
                        disabled:opacity-30 disabled:cursor-not-allowed transition">
-                ←
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
               </button>
 
               @for (page of getPages(); track page) {
@@ -367,8 +365,8 @@
                   (click)="goToPage(page)"
                   class="w-9 h-9 rounded-lg text-sm font-medium transition"
                   [class]="currentPage === page
-                    ? 'bg-rentora-primary text-white'
-                    : 'border border-rentora-border text-rentora-muted hover:text-white'">
+                    ? 'bg-rentora-accent text-rentora-bg'
+                    : 'border border-rentora-border text-rentora-muted hover:text-rentora-text'">
                   {{ page }}
                 </button>
               }
@@ -376,10 +374,12 @@
               <button
                 (click)="goToPage(currentPage + 1)"
                 [disabled]="currentPage === totalPages"
-                class="px-3 py-2 rounded-lg border border-rentora-border
-                       text-rentora-muted hover:text-white hover:border-white
+                class="inline-flex items-center justify-center px-3 py-2 rounded-lg border border-rentora-border
+                       text-rentora-muted hover:text-rentora-text hover:border-rentora-text
                        disabled:opacity-30 disabled:cursor-not-allowed transition">
-                →
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                </svg>
               </button>
             </div>
           }
@@ -387,24 +387,23 @@
 
         <!-- Empty State -->
         @if (!isLoading && products.length === 0) {
-          <div class="text-center py-20 rounded-2xl border border-rentora-border
-                      bg-rentora-surface">
-            <p class="text-5xl mb-4">🔍</p>
-            <p class="text-white font-semibold text-lg mb-2">No products found</p>
+          <div class="card-surface text-center py-20">
+            <svg class="w-10 h-10 mx-auto mb-4 text-rentora-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
+            </svg>
+            <p class="text-rentora-text font-semibold text-lg mb-2">No products found</p>
             <p class="text-rentora-muted text-sm mb-6">
               Try adjusting your filters or search term.
             </p>
             <div class="flex flex-col sm:flex-row gap-3 justify-center">
               <button
                 (click)="clearFilters()"
-                class="px-6 py-2 rounded-xl text-sm font-semibold text-white
-                       bg-rentora-primary hover:opacity-90 transition">
+                class="btn-pill btn-pill-primary !px-6 !py-2 text-sm">
                 Clear Filters
               </button>
               <a routerLink="/import"
-                 class="px-6 py-2 rounded-xl text-sm font-semibold
-                        border border-rentora-border text-rentora-muted
-                        hover:text-white hover:border-white transition">
+                 class="btn-pill btn-pill-ghost !px-6 !py-2 text-sm">
                 Request Import
               </a>
             </div>
