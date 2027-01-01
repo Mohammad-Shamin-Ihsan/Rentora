@@ -108,7 +108,7 @@ export class Rentals implements OnInit {
       'pending':   'bg-yellow-400/10 text-yellow-400',
       'confirmed': 'bg-blue-400/10 text-blue-400',
       'active':    'bg-emerald-400/10 text-emerald-400',
-      'completed': 'bg-rentora-primary/10 text-rentora-primary',
+      'completed': 'bg-rentora-accent/10 text-rentora-accent-2',
       'cancelled': 'bg-gray-400/10 text-gray-400',
       'late':      'bg-red-400/10 text-red-400'
     };
