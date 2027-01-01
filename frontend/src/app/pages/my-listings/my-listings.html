@@ -2,20 +2,21 @@
   <div class="max-w-4xl mx-auto px-6 py-10">
 
     @if (!isSeller) {
-      <div class="rounded-2xl border border-rentora-border bg-rentora-surface p-8 text-center">
-        <span class="text-4xl">📦</span>
-        <h1 class="text-xl font-bold text-white mt-3 mb-1">No listings yet</h1>
+      <div class="card-surface p-8 text-center">
+        <svg class="w-10 h-10 mx-auto text-rentora-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M20.25 7.5l-8.25-4.5L3.75 7.5m16.5 0l-8.25 4.5m8.25-4.5v9l-8.25 4.5m0-9L3.75 7.5m8.25 4.5v9m-8.25-13.5v9l8.25 4.5"/>
+        </svg>
+        <h1 class="font-display text-xl font-bold text-rentora-text mt-3 mb-1">No listings yet</h1>
         <p class="text-rentora-muted text-sm mb-6">You need to become a seller before you can list products.</p>
-        <a routerLink="/sell"
-           class="inline-block px-6 py-3 rounded-xl font-semibold text-white transition
-                  bg-gradient-to-r from-rentora-primary to-rentora-secondary hover:opacity-90">
+        <a routerLink="/sell" class="btn-pill btn-pill-primary !px-6 !py-3 inline-flex">
           Become a Seller
         </a>
       </div>
     }
 
     @if (isSeller) {
-      <h1 class="text-2xl font-bold text-white mb-1">My Listings</h1>
+      <h1 class="font-display text-2xl font-bold text-rentora-text mb-1">My Listings</h1>
       <p class="text-rentora-muted text-sm mb-8">
         Every product you've listed. Rented items are read-only until they're returned — otherwise,
         toggle between available and under maintenance, or edit and remove them.
@@ -25,7 +26,11 @@
         <div class="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3
                     text-red-400 text-sm flex items-center justify-between gap-3">
           <span>{{ errorMessage }}</span>
-          <button (click)="errorMessage = ''" class="text-red-400 hover:text-white transition">✕</button>
+          <button (click)="errorMessage = ''" class="text-red-400 hover:text-rentora-text transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
         </div>
       }
 
@@ -33,13 +38,16 @@
       @if (showEditForm) {
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
              (click)="closeEditForm()">
-          <div class="w-full max-w-lg rounded-2xl border border-rentora-border bg-rentora-surface p-6
-                      max-h-[90vh] overflow-y-auto"
+          <div class="card-surface w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
                (click)="$event.stopPropagation()">
 
             <div class="flex items-center justify-between mb-5">
-              <h2 class="text-lg font-semibold text-white">Edit Product</h2>
-              <button (click)="closeEditForm()" class="text-rentora-muted hover:text-white transition">✕</button>
+              <h2 class="font-display text-lg font-semibold text-rentora-text">Edit Product</h2>
+              <button (click)="closeEditForm()" class="text-rentora-muted hover:text-rentora-text transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              </button>
             </div>
 
             @if (formError) {
@@ -56,8 +64,8 @@
                 </label>
                 <input type="text" [(ngModel)]="form.title"
                        class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                              text-white text-sm placeholder-rentora-muted outline-none
-                              focus:border-rentora-primary transition" />
+                              text-rentora-text text-sm placeholder-rentora-muted outline-none
+                              focus:border-rentora-accent transition" />
               </div>
 
               <div class="grid grid-cols-2 gap-3">
@@ -67,8 +75,8 @@
                   </label>
                   <input type="text" [(ngModel)]="form.brand"
                          class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                                text-white text-sm placeholder-rentora-muted outline-none
-                                focus:border-rentora-primary transition" />
+                                text-rentora-text text-sm placeholder-rentora-muted outline-none
+                                focus:border-rentora-accent transition" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-rentora-muted uppercase tracking-wider mb-1.5">
@@ -76,7 +84,7 @@
                   </label>
                   <select [(ngModel)]="form.category_id"
                           class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                                 text-white text-sm outline-none focus:border-rentora-primary transition">
+                                 text-rentora-text text-sm outline-none focus:border-rentora-accent transition">
                     <option value="" disabled>Select…</option>
                     @for (cat of categories; track cat.id) {
                       <option [value]="cat.id">{{ cat.name }}</option>
@@ -91,8 +99,8 @@
                 </label>
                 <textarea [(ngModel)]="form.description" rows="3"
                           class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                                 text-white text-sm placeholder-rentora-muted outline-none
-                                 focus:border-rentora-primary transition resize-none"></textarea>
+                                 text-rentora-text text-sm placeholder-rentora-muted outline-none
+                                 focus:border-rentora-accent transition resize-none"></textarea>
               </div>
 
               <div class="grid grid-cols-2 gap-3">
@@ -102,8 +110,8 @@
                   </label>
                   <input type="number" min="1" [(ngModel)]="form.rental_price_per_day"
                          class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                                text-white text-sm placeholder-rentora-muted outline-none
-                                focus:border-rentora-primary transition" />
+                                text-rentora-text text-sm placeholder-rentora-muted outline-none
+                                focus:border-rentora-accent transition" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-rentora-muted uppercase tracking-wider mb-1.5">
@@ -111,8 +119,8 @@
                   </label>
                   <input type="number" min="0" [(ngModel)]="form.security_deposit"
                          class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                                text-white text-sm placeholder-rentora-muted outline-none
-                                focus:border-rentora-primary transition" />
+                                text-rentora-text text-sm placeholder-rentora-muted outline-none
+                                focus:border-rentora-accent transition" />
                 </div>
               </div>
 
@@ -122,7 +130,7 @@
                 </label>
                 <select [(ngModel)]="form.condition"
                         class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                               text-white text-sm outline-none focus:border-rentora-primary transition">
+                               text-rentora-text text-sm outline-none focus:border-rentora-accent transition">
                   <option value="new">New</option>
                   <option value="excellent">Excellent</option>
                   <option value="good">Good</option>
@@ -137,16 +145,14 @@
                 </label>
                 <input type="text" [(ngModel)]="form.image_url" placeholder="https://images.unsplash.com/…"
                        class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                              text-white text-sm placeholder-rentora-muted outline-none
-                              focus:border-rentora-primary transition" />
+                              text-rentora-text text-sm placeholder-rentora-muted outline-none
+                              focus:border-rentora-accent transition" />
               </div>
 
               <button
                 (click)="submitEditForm()"
                 [disabled]="isSubmitting"
-                class="w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-white
-                       bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                       hover:opacity-90 transition disabled:opacity-50">
+                class="btn-pill btn-pill-primary w-full !py-2.5 text-sm disabled:opacity-50">
                 {{ isSubmitting ? 'Saving…' : 'Save Changes' }}
               </button>
             </div>
@@ -163,11 +169,9 @@
       }
 
       @if (!isLoading && products.length === 0) {
-        <div class="rounded-2xl border border-rentora-border bg-rentora-surface p-8 text-center">
+        <div class="card-surface p-8 text-center">
           <p class="text-rentora-muted text-sm mb-4">You haven't listed any products yet.</p>
-          <a routerLink="/sell"
-             class="inline-block px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition
-                    bg-gradient-to-r from-rentora-primary to-rentora-secondary hover:opacity-90">
+          <a routerLink="/sell" class="btn-pill btn-pill-primary !px-5 !py-2.5 text-sm inline-flex">
             Add your first product
           </a>
         </div>
@@ -176,17 +180,20 @@
       @if (!isLoading && products.length > 0) {
         <div class="space-y-3">
           @for (product of products; track product.id) {
-            <div class="flex flex-wrap items-center gap-4 rounded-xl border border-rentora-border bg-rentora-surface p-4">
+            <div class="card-surface flex flex-wrap items-center gap-4 p-4">
               <div class="w-16 h-16 rounded-lg bg-rentora-bg overflow-hidden flex-shrink-0 flex items-center justify-center">
                 @if (product.images && product.images.length > 0) {
                   <img [src]="product.images[0]" [alt]="product.title" class="w-full h-full object-cover" />
                 } @else {
-                  <span class="text-2xl opacity-20">📦</span>
+                  <svg class="w-6 h-6 text-rentora-muted/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                          d="M20.25 7.5l-8.25-4.5L3.75 7.5m16.5 0l-8.25 4.5m8.25-4.5v9l-8.25 4.5m0-9L3.75 7.5m8.25 4.5v9m-8.25-13.5v9l8.25 4.5"/>
+                  </svg>
                 }
               </div>
 
               <div class="flex-1 min-w-0">
-                <p class="font-semibold text-white text-sm truncate">{{ product.title }}</p>
+                <p class="font-semibold text-rentora-text text-sm truncate">{{ product.title }}</p>
                 <p class="text-xs text-rentora-muted">
                   {{ product.category_name || 'Uncategorized' }}
                   @if (product.brand) { · {{ product.brand }} }
@@ -206,8 +213,8 @@
                     [disabled]="updatingId === product.id"
                     class="px-3 py-1.5 transition disabled:opacity-50"
                     [class]="product.status === 'available'
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-rentora-bg text-rentora-muted hover:text-white'">
+                      ? 'bg-emerald-500 text-rentora-text'
+                      : 'bg-rentora-bg text-rentora-muted hover:text-rentora-text'">
                     Available
                   </button>
                   <button
@@ -215,16 +222,16 @@
                     [disabled]="updatingId === product.id"
                     class="px-3 py-1.5 transition disabled:opacity-50 border-l border-rentora-border"
                     [class]="product.status === 'maintenance'
-                      ? 'bg-orange-500 text-white'
-                      : 'bg-rentora-bg text-rentora-muted hover:text-white'">
+                      ? 'bg-orange-500 text-rentora-text'
+                      : 'bg-rentora-bg text-rentora-muted hover:text-rentora-text'">
                     Maintenance
                   </button>
                 </div>
               }
 
               <button (click)="openEditForm(product)"
-                      class="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-white
-                             bg-rentora-border hover:bg-opacity-80 transition">
+                      class="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-rentora-text
+                             bg-white/5 hover:bg-white/10 transition">
                 Edit
               </button>
               <button (click)="deleteProduct(product)"
