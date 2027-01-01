@@ -1,38 +1,38 @@
-<nav class="fixed top-0 left-0 right-0 z-50 bg-rentora-surface border-b border-rentora-border px-6 py-4">
+<nav class="fixed top-0 left-0 right-0 z-50 bg-rentora-bg/90 backdrop-blur border-b border-rentora-border px-6 py-4">
   <div class="max-w-7xl mx-auto flex items-center justify-between">
 
-    <div class="flex items-center gap-6">
+    <div class="flex items-center gap-8">
       <!-- Logo -->
-      <a routerLink="/" class="text-2xl font-bold text-white">
+      <a routerLink="/" class="font-display text-xl font-semibold tracking-tight text-rentora-text">
         Rentora
       </a>
 
       <!-- Nav Links -->
       @if ((authService.currentUser$ | async)?.role !== 'admin') {
-        <div class="hidden md:flex items-center gap-6">
-          <a routerLink="/"       class="text-rentora-muted hover:text-white transition">Home</a>
-          <a routerLink="/browse" class="text-rentora-muted hover:text-white transition">Browse</a>
-          <a routerLink="/import" class="text-rentora-muted hover:text-white transition">Import</a>
+        <div class="hidden md:flex items-center gap-7 text-sm">
+          <a routerLink="/"       class="nav-link">Home</a>
+          <a routerLink="/browse" class="nav-link">Browse</a>
+          <a routerLink="/import" class="nav-link">Import</a>
         </div>
       }
     </div>
 
     <!-- Right Side -->
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-5 text-sm">
       @if (authService.currentUser$ | async; as user) {
 
         <!-- Notifications bell -->
         <div class="relative">
           <button
             (click)="toggleDropdown()"
-            class="relative p-2 rounded-lg text-rentora-muted hover:text-white
-                   hover:bg-rentora-bg transition">
+            class="relative p-2 rounded-full text-rentora-muted hover:text-rentora-text
+                   hover:bg-white/5 transition-colors duration-200">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
             </svg>
             @if (unreadCount > 0) {
-              <span class="absolute -top-0.5 -right-0.5 bg-rentora-primary text-white
+              <span class="absolute -top-0.5 -right-0.5 bg-rentora-accent text-rentora-bg
                            text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
                 {{ unreadCount > 9 ? '9+' : unreadCount }}
               </span>
@@ -44,11 +44,11 @@
             <div class="fixed inset-0 z-40" (click)="closeDropdown()"></div>
 
             <div class="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto z-50
-                        rounded-2xl border border-rentora-border bg-rentora-surface shadow-xl">
+                        rounded-2xl border border-rentora-border bg-rentora-surface shadow-2xl">
               <div class="flex items-center justify-between px-4 py-3 border-b border-rentora-border">
-                <span class="text-sm font-semibold text-white">Notifications</span>
+                <span class="text-sm font-semibold text-rentora-text">Notifications</span>
                 @if (unreadCount > 0) {
-                  <button (click)="markAllRead()" class="text-xs text-rentora-primary hover:underline">
+                  <button (click)="markAllRead()" class="text-xs text-rentora-accent-2 hover:underline">
                     Mark all read
                   </button>
                 }
@@ -61,14 +61,14 @@
                   <button
                     (click)="markRead(n)"
                     class="w-full text-left px-4 py-3 border-b border-rentora-border last:border-0
-                           hover:bg-rentora-bg transition"
-                    [class.bg-rentora-bg]="!n.is_read">
+                           hover:bg-white/5 transition"
+                    [class.bg-white\/5]="!n.is_read">
                     <div class="flex items-start gap-2">
                       @if (!n.is_read) {
-                        <span class="w-1.5 h-1.5 rounded-full bg-rentora-primary mt-1.5 flex-shrink-0"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-rentora-accent mt-1.5 flex-shrink-0"></span>
                       }
                       <div class="min-w-0">
-                        <p class="text-sm font-medium text-white truncate">{{ n.title }}</p>
+                        <p class="text-sm font-medium text-rentora-text truncate">{{ n.title }}</p>
                         <p class="text-xs text-rentora-muted mt-0.5 line-clamp-2">{{ n.message }}</p>
                         <p class="text-[10px] text-rentora-muted mt-1">{{ formatTime(n.created_at) }}</p>
                       </div>
@@ -81,52 +81,30 @@
         </div>
 
         @if (user.role === 'admin') {
-          <a routerLink="/admin" class="hidden md:inline text-rentora-muted hover:text-white transition">
-            Admin
-          </a>
+          <a routerLink="/admin" class="hidden md:inline nav-link">Admin</a>
         }
         @if (user.role === 'cargo_manager' || user.role === 'admin') {
-          <a routerLink="/cargo" class="hidden md:inline text-rentora-muted hover:text-white transition">
-            Cargo
-          </a>
+          <a routerLink="/cargo" class="hidden md:inline nav-link">Cargo</a>
         }
         @if (user.role === 'warehouse_staff') {
-          <a routerLink="/warehouse" class="hidden md:inline text-rentora-muted hover:text-white transition">
-            Warehouse
-          </a>
+          <a routerLink="/warehouse" class="hidden md:inline nav-link">Warehouse</a>
         }
         @if (user.role === 'customer' || user.role === 'seller') {
-          <a routerLink="/sell" class="hidden md:inline text-rentora-muted hover:text-white transition">
-            Sell
-          </a>
+          <a routerLink="/sell" class="hidden md:inline nav-link">Sell</a>
         }
         @if (user.role === 'seller') {
-          <a routerLink="/my-listings" class="hidden md:inline text-rentora-muted hover:text-white transition">
-            My Listings
-          </a>
+          <a routerLink="/my-listings" class="hidden md:inline nav-link">My Listings</a>
         }
         @if (user.role !== 'admin') {
-          <a routerLink="/rentals"
-             class="hidden md:inline text-rentora-muted hover:text-white transition">
-            My Rentals
-          </a>
-          <a routerLink="/chat"
-             class="hidden md:inline text-rentora-muted hover:text-white transition">
-            Chat
-          </a>
+          <a routerLink="/rentals" class="hidden md:inline nav-link">My Rentals</a>
+          <a routerLink="/chat" class="hidden md:inline nav-link">Chat</a>
         }
-        <a routerLink="/profile"
-           class="text-rentora-muted hover:text-white transition">
-          {{ user.full_name }}
-        </a>
-        <button
-          (click)="authService.logout()"
-          class="px-4 py-2 rounded-lg bg-rentora-border text-white hover:bg-opacity-80 transition">
+        <a routerLink="/profile" class="nav-link">{{ user.full_name }}</a>
+        <button (click)="authService.logout()" class="btn-pill btn-pill-ghost !px-4 !py-2">
           Logout
         </button>
       } @else {
-        <a routerLink="/login"
-           class="px-4 py-2 rounded-lg bg-rentora-primary text-white hover:bg-opacity-80 transition">
+        <a routerLink="/login" class="btn-pill btn-pill-primary !px-5 !py-2">
           Log In
         </a>
       }

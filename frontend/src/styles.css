@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,14 +7,117 @@
   color-scheme: dark;
 }
 
-body {
+html, body {
   margin: 0;
   min-height: 100vh;
-  background-color: #0a0a0f;
-  color: #e2e8f0;
+  /* first rule sets the background -- no white flash on load */
+  background-color: #0a0a0a;
+  color: #f2f1ed;
   font-family: 'Inter', sans-serif;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* ============ Shared component classes (craft rule: one material, reused everywhere) ============ */
+
+.btn-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.75rem 1.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: transform 200ms theme('transitionTimingFunction.state'), opacity 200ms theme('transitionTimingFunction.state');
+}
+.btn-pill:hover { transform: scale(1.03); }
+.btn-pill:active { transform: scale(0.97); }
+
+.btn-pill-primary {
+  background-color: #c2673f;
+  color: #0a0a0a;
+}
+.btn-pill-primary:hover { background-color: #e08a5c; }
+
+.btn-pill-ghost {
+  background-color: rgba(242, 241, 237, 0.06);
+  color: #f2f1ed;
+  border: 1px solid rgba(242, 241, 237, 0.14);
+}
+.btn-pill-ghost:hover { background-color: rgba(242, 241, 237, 0.1); }
+
+.card-surface {
+  background-color: #141416;
+  border: 1px solid #262629;
+  border-radius: 28px;
+}
+
+.nav-link {
+  position: relative;
+  color: #8a8a8e;
+  transition: color 200ms theme('transitionTimingFunction.state');
+}
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms theme('transitionTimingFunction.state');
+}
+.nav-link:hover {
+  color: #f2f1ed;
+}
+.nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(242, 241, 237, 0.55);
+  font-weight: 600;
+}
+
+/* ============ Entrance choreography ============ */
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.rise-in {
+  animation: rise-in 0.8s cubic-bezier(0.22,1,0.36,1) both;
+}
+.rise-in-1 { animation-delay: 0.05s; }
+.rise-in-2 { animation-delay: 0.15s; }
+.rise-in-3 { animation-delay: 0.25s; }
+.rise-in-4 { animation-delay: 0.35s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in, .rise-in-1, .rise-in-2, .rise-in-3, .rise-in-4 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  * { scroll-behavior: auto !important; }
+}
+
+/* Subtle grain to unify flat colour and media, kill banding (craft rule) */
+.grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
