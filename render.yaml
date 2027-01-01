@@ -61,6 +61,26 @@ services:
         value: "1440"
       - key: FRONTEND_URL
         value: https://rentora-frontend-4d26.onrender.com
+      # Required by app/config.py at startup. The chat assistant itself stays offline on
+      # Render (no Ollama, Redis or Celery worker here); the rest of the app works.
+      - key: OLLAMA_BASE_URL
+        value: http://localhost:11434
+      - key: OLLAMA_MODEL
+        value: qwen3:8b
+      - key: OLLAMA_REQUEST_TIMEOUT_SECONDS
+        value: "240"
+      - key: OLLAMA_MAX_OUTPUT_TOKENS
+        value: "512"
+      - key: OLLAMA_TEMPERATURE
+        value: "0.3"
+      - key: OLLAMA_NUM_CTX
+        value: "4096"
+      - key: OLLAMA_ENABLE_THINKING
+        value: "false"
+      - key: CELERY_BROKER_URL
+        value: redis://localhost:6379/0
+      - key: CELERY_RESULT_BACKEND
+        value: redis://localhost:6379/1
 
   # ---------- Angular frontend (static site, proxies /api to the backend) ----------
   - type: web
