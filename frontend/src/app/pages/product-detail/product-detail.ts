@@ -275,7 +275,10 @@ export class ProductDetail implements OnInit {
   }
 
   toDateStr(date: Date): string {
-    return date.toISOString().split('T')[0];
+    // Local date parts: toISOString() converts to UTC, which is the previous day at midnight in UTC+6.
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day   = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
   }
 
   get monthLabel(): string {
