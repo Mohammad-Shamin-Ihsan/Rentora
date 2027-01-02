@@ -12,13 +12,12 @@ class Settings(BaseSettings):
     jwt_algorithm:      str
     jwt_expire_minutes: int
 
-    ollama_base_url:                 str
-    ollama_model:                    str
-    ollama_request_timeout_seconds:  float
-    ollama_max_output_tokens:        int
-    ollama_temperature:              float
-    ollama_num_ctx:                  int
-    ollama_enable_thinking:          bool
+    groq_api_key:                    str
+    groq_base_url:                   str
+    groq_model:                      str
+    groq_request_timeout_seconds:    float
+    groq_max_output_tokens:          int
+    groq_temperature:                float
 
     celery_broker_url:     str
     celery_result_backend: str

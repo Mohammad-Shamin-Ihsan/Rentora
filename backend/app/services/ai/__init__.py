@@ -1,6 +1,6 @@
 from functools import lru_cache
 from .base import AIProvider, AIMessage, AIResponse
-from .ollama_provider import OllamaProvider, OllamaUnavailableError
+from .groq_provider import GroqProvider, GroqUnavailableError
 from . import (   # imported for their registration side-effect
     search_items_tool,
     get_item_details_tool,
@@ -14,4 +14,4 @@ from . import (   # imported for their registration side-effect
 
 @lru_cache
 def get_ai_provider() -> AIProvider:
-    return OllamaProvider()
+    return GroqProvider()

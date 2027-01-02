@@ -18,7 +18,7 @@ router = APIRouter()
 # several minutes) -- without this, a crashed task leaves ChatTask stuck at
 # "processing" forever and the user stuck on "Thinking..." with no way out.
 # Generously above the worst case (up to 4 tool-loop iterations at up to
-# ollama_request_timeout_seconds each).
+# groq_request_timeout_seconds each).
 STALE_PROCESSING_THRESHOLD = timedelta(minutes=15)
 
 

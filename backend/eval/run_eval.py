@@ -1,5 +1,5 @@
 """
-Runs every case in eval/cases.py against the real local model and the real
+Runs every case in eval/cases.py against the real live model and the real
 tool registry, and reports pass/fail against each case's concrete checker.
 
 Usage:
@@ -41,7 +41,7 @@ async def run_case(db, case: EvalCase) -> EvalResult:
             args = call["function"]["arguments"]
             result = execute_tool_call(db, case.current_user, name, args)
             tool_calls.append(ToolCallRecord(name=name, arguments=args, result=result))
-            messages.append(AIMessage(role="tool", content=json.dumps(result, default=str)))
+            messages.append(AIMessage(role="tool", content=json.dumps(result, default=str), tool_call_id=call.get("id")))
 
     return EvalResult(tool_calls=tool_calls, final_content="[exceeded tool-call loop limit]")
 

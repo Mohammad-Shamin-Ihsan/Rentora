@@ -1,7 +1,7 @@
 """
 These tests run against the real dev Postgres DB (same one every other phase
 of this project has used) -- there's no separate test DB or mocked session.
-What they DO mock is the AI provider (Ollama), since that's slow and
+What they DO mock is the AI provider (Groq), since that's slow and
 non-deterministic; Phase 12's eval suite already covers real-model behavior.
 Each test cleans up the rows it creates.
 """

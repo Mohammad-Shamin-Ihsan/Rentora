@@ -34,7 +34,7 @@ async def main():
             result = execute_tool_call(db, current_user={}, name=name, raw_arguments=args)
             print(f"[tool result] {json.dumps(result, default=str)[:300]}")
 
-            messages.append(AIMessage(role="tool", content=json.dumps(result, default=str)))
+            messages.append(AIMessage(role="tool", content=json.dumps(result, default=str), tool_call_id=call.get("id")))
 
     db.close()
 

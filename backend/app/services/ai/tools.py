@@ -29,7 +29,7 @@ def register_tool(spec: ToolSpec) -> None:
 
 
 def get_tool_definitions() -> list[dict]:
-    """The JSON shape Ollama's `tools` parameter expects — built straight from each
+    """The JSON shape Groq's `tools` parameter expects — built straight from each
     tool's own Pydantic model, so the schema we advertise can never drift out of
     sync with the schema we actually validate against."""
     return [

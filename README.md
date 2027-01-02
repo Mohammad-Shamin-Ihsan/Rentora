@@ -31,12 +31,12 @@ imports, retains ownership of, and rents out once it arrives.
   an active booking show as read-only "Rented" until returned
 
 **AI Rental Assistant**
-- A chat assistant (`/chat`) backed by a local Ollama model (`qwen3:8b`), with tool-calling
-  for searching items, checking availability, comparing items, and looking up a customer's
-  own rental application status — grounded in the real database, not improvised
-- Chat turns run through a Celery/Redis queue so a slow local-model response never blocks
-  the API; a deterministic response guard blocks any answer claiming a waived fee, a free
-  item, or no payment required, since no tool in the system can ever make that true
+- A chat assistant (`/chat`) backed by Groq's hosted `openai/gpt-oss-120b` model, with
+  tool-calling for searching items, checking availability, comparing items, and looking up a
+  customer's own rental application status — grounded in the real database, not improvised
+- Chat turns run through a Celery/Redis queue so a model response never blocks the API; a
+  deterministic response guard blocks any answer claiming a waived fee, a free item, or no
+  payment required, since no tool in the system can ever make that true
 - `backend/eval/` is a small evaluation suite that runs real test conversations against the
   live model (see **Running Tests & Evaluation** below)
 
@@ -52,7 +52,7 @@ imports, retains ownership of, and rents out once it arrives.
 | Backend  | FastAPI (Python 3.13), SQLAlchemy ORM (2.0-style declarative models) |
 | Frontend | Angular 22 (standalone components, zoneless change detection), Tailwind CSS |
 | Database | PostgreSQL, with native `ENUM` types (`booking_status`, `product_condition`, etc.) |
-| AI Chat  | Ollama (local LLM, tool-calling) + Celery/Redis task queue |
+| AI Chat  | Groq (hosted LLM, tool-calling) + Celery/Redis task queue |
 
 ## Project Structure
 
@@ -61,7 +61,7 @@ backend/
   app/
     routers/        # one file per resource: auth, products, bookings, imports,
                      # admin, cargo, warehouse, sellers, wishlist, reviews, chat, ...
-    services/ai/     # Ollama provider, tool registry (search/availability/compare/...),
+    services/ai/     # Groq provider, tool registry (search/availability/compare/...),
                       # system prompt, response guard
     models.py         # SQLAlchemy ORM models — single source of truth for the schema
     tasks.py           # Celery tasks, including the chat turn's tool-calling loop
@@ -160,8 +160,7 @@ Runs on `http://localhost:4201`.
 The rest of the app works without this — only `/chat` needs it.
 
 ```bash
-# Install Ollama (https://ollama.com), then pull the model this project uses:
-ollama pull qwen3:8b
+# Get a free API key from https://console.groq.com/keys and set GROQ_API_KEY in backend/.env
 
 # Redis is the Celery broker — run it however you prefer, e.g.:
 docker run -d -p 6379:6379 redis
@@ -170,11 +169,10 @@ docker run -d -p 6379:6379 redis
 celery -A app.celery_app worker --loglevel=info --concurrency=1
 ```
 
-`--concurrency=1` is deliberate: a single local model can only serve one request at a time
-anyway, and this keeps chat turns strictly queued instead of fighting each other for CPU.
-Inference is CPU-bound unless Ollama detects a GPU, so a reply can take anywhere from a few
-seconds to a couple of minutes — this is why chat turns are queued through Celery/Redis
-rather than answered synchronously in the HTTP request.
+`--concurrency=1` is deliberate: it keeps chat turns strictly queued per worker instead of
+fighting each other, and keeps the rate of requests against the Groq API predictable. Chat
+turns are queued through Celery/Redis rather than answered synchronously in the HTTP
+request so a slow reply never blocks the API.
 
 ### Environment variables (`backend/.env`)
 
@@ -183,7 +181,7 @@ rather than answered synchronously in the HTTP request.
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Postgres connection |
 | `FRONTEND_URL` | Allowed CORS origin |
 | `JWT_SECRET`, `JWT_ALGORITHM`, `JWT_EXPIRE_MINUTES` | Auth token signing |
-| `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_REQUEST_TIMEOUT_SECONDS`, `OLLAMA_MAX_OUTPUT_TOKENS`, `OLLAMA_TEMPERATURE`, `OLLAMA_NUM_CTX`, `OLLAMA_ENABLE_THINKING` | Chat assistant model settings |
+| `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL`, `GROQ_REQUEST_TIMEOUT_SECONDS`, `GROQ_MAX_OUTPUT_TOKENS`, `GROQ_TEMPERATURE` | Chat assistant model settings |
 | `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` | Redis connection for the chat task queue |
 
 ## Test Accounts
@@ -206,7 +204,7 @@ Any account can also become a seller from the **Sell** page in the app.
 cd backend
 pytest                    # fast (~2s), deterministic — AI provider is mocked
 python -m eval.run_eval    # slow (minutes) — runs real conversations against the live model,
-                            # needs Ollama + Postgres running; writes eval/last_run_report.json
+                            # needs GROQ_API_KEY + Postgres running; writes eval/last_run_report.json
 ```
 
 `pytest` regression-tests the chat feature's own code (auth/ownership checks, the Celery
@@ -229,5 +227,6 @@ flaky run-to-run, since the model samples with nonzero temperature.
   backend — harmless at today's query speeds and traffic, but it means a slow query would
   block the whole event loop rather than just that one request (`run_in_threadpool` or an
   async DB engine would fix it; not done, since nothing currently needs it).
-- Docker/Render deployment do not include Ollama/Redis/Celery — the chat assistant is
-  currently a local-development-only feature.
+- Docker Compose runs the full chat stack (Redis/Celery + Groq); the Render blueprint
+  (`render.yaml`) does not provision Redis or a worker service yet, so the chat assistant
+  isn't wired up for that deployment target.

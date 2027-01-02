@@ -4,9 +4,10 @@ from dataclasses import dataclass
 
 @dataclass
 class AIMessage:
-    role: str       # "system", "user", or "assistant"
+    role: str       # "system", "user", "assistant", or "tool"
     content: str
     tool_calls: list[dict] | None = None   # set only when echoing back an assistant message that requested tools
+    tool_call_id: str | None = None        # set only on a "tool" message, to say which call it's answering
 
 @dataclass
 class AIResponse:
@@ -17,7 +18,7 @@ class AIResponse:
 
 
 class AIProvider(ABC):
-    """Any AI backend (Ollama today, maybe something else later) must look like this."""
+    """Any AI backend (Groq today, maybe something else later) must look like this."""
 
     @abstractmethod
     async def generate(self, messages: list[AIMessage], tools: list[dict] | None = None) -> AIResponse:

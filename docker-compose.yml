@@ -35,19 +35,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-insecure-change-me}
       JWT_ALGORITHM: HS256
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-1440}
-      # Ollama runs on the host (not in a container) -- host.docker.internal reaches it.
-      # Needs `OLLAMA_HOST=0.0.0.0` set on the host's Ollama so it accepts non-loopback connections.
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
-      OLLAMA_REQUEST_TIMEOUT_SECONDS: ${OLLAMA_REQUEST_TIMEOUT_SECONDS:-240}
-      OLLAMA_MAX_OUTPUT_TOKENS: ${OLLAMA_MAX_OUTPUT_TOKENS:-512}
-      OLLAMA_TEMPERATURE: ${OLLAMA_TEMPERATURE:-0.3}
-      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-4096}
-      OLLAMA_ENABLE_THINKING: ${OLLAMA_ENABLE_THINKING:-false}
+      # Groq is a cloud API -- no host-network tricks needed to reach it from a container.
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      GROQ_BASE_URL: ${GROQ_BASE_URL:-https://api.groq.com/openai/v1}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      GROQ_REQUEST_TIMEOUT_SECONDS: ${GROQ_REQUEST_TIMEOUT_SECONDS:-60}
+      GROQ_MAX_OUTPUT_TOKENS: ${GROQ_MAX_OUTPUT_TOKENS:-512}
+      GROQ_TEMPERATURE: ${GROQ_TEMPERATURE:-0.3}
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
@@ -66,8 +62,6 @@ services:
     build: ./backend
     command: celery -A app.celery_app worker --loglevel=info --concurrency=1
     environment: *backend_env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
