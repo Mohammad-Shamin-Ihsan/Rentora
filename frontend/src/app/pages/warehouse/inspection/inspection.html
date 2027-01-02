@@ -1,7 +1,7 @@
 <div class="min-h-screen bg-rentora-bg text-rentora-text">
   <div class="max-w-4xl mx-auto px-6 py-10">
 
-    <h1 class="text-2xl font-bold text-white mb-1">Return Inspection</h1>
+    <h1 class="font-display text-2xl font-bold text-rentora-text mb-1">Return Inspection</h1>
     <p class="text-rentora-muted text-sm mb-8">
       Log returned products, flag damage or maintenance, and settle the security deposit.
     </p>
@@ -14,15 +14,18 @@
     }
 
     @if (resultMessage) {
-      <div class="mb-6 px-4 py-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm">
-        ✅ {{ resultMessage }}
+      <div class="mb-6 flex items-center gap-2 px-4 py-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 12.75l6 6 9-13.5"/>
+        </svg>
+        {{ resultMessage }}
       </div>
     }
 
     @if (isLoading) {
       <div class="space-y-4">
         @for (i of [1,2]; track i) {
-          <div class="rounded-2xl border border-rentora-border bg-rentora-surface p-5 animate-pulse h-24"></div>
+          <div class="card-surface p-5 animate-pulse h-24"></div>
         }
       </div>
     }
@@ -34,11 +37,11 @@
     @if (!isLoading && !accessDenied && pendingReturns.length > 0) {
       <div class="space-y-4">
         @for (booking of pendingReturns; track booking.id) {
-          <div class="rounded-2xl border border-rentora-border bg-rentora-surface p-5">
+          <div class="card-surface p-5">
 
             <div class="flex items-start justify-between gap-3 mb-2">
               <div>
-                <p class="font-semibold text-white">{{ booking.product_title }}</p>
+                <p class="font-semibold text-rentora-text">{{ booking.product_title }}</p>
                 <p class="text-xs text-rentora-muted">{{ booking.customer_name }} · {{ booking.customer_email }}</p>
               </div>
               @if (isOverdue(booking.end_date)) {
@@ -56,9 +59,7 @@
             @if (openBookingId !== booking.id) {
               <button
                 (click)="toggleInspect(booking)"
-                class="px-4 py-2 rounded-lg text-sm font-semibold text-white
-                       bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                       hover:opacity-90 transition">
+                class="btn-pill btn-pill-primary !px-4 !py-2 text-sm">
                 Log Return
               </button>
             } @else {
@@ -75,8 +76,8 @@
                         (click)="selectCondition(booking.id, c)"
                         class="px-3 py-1.5 rounded-lg text-xs font-medium capitalize border transition"
                         [class]="drafts[booking.id].condition_on_return === c
-                          ? 'border-rentora-primary text-rentora-primary bg-rentora-primary/10'
-                          : 'border-rentora-border text-rentora-muted hover:text-white'">
+                          ? 'border-rentora-accent text-rentora-accent-2 bg-rentora-accent/10'
+                          : 'border-rentora-border text-rentora-muted hover:text-rentora-text'">
                         {{ c }}
                       </button>
                     }
@@ -88,9 +89,9 @@
                   <input
                     type="checkbox"
                     [(ngModel)]="drafts[booking.id].needs_maintenance"
-                    class="w-4 h-4 accent-rentora-primary"
+                    class="w-4 h-4 accent-rentora-accent"
                   />
-                  <span class="text-sm text-white">Needs maintenance before it can be rented again</span>
+                  <span class="text-sm text-rentora-text">Needs maintenance before it can be rented again</span>
                 </label>
 
                 <!-- Damage description -->
@@ -103,8 +104,8 @@
                     rows="2"
                     placeholder="Describe any damage found…"
                     class="w-full px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                           text-white text-sm placeholder-rentora-muted outline-none
-                           focus:border-rentora-primary transition resize-none"
+                           text-rentora-text text-sm placeholder-rentora-muted outline-none
+                           focus:border-rentora-accent transition resize-none"
                   ></textarea>
                 </div>
 
@@ -120,8 +121,8 @@
                     [max]="booking.security_deposit"
                     placeholder="0"
                     class="w-full sm:w-48 px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                           text-white text-sm placeholder-rentora-muted outline-none
-                           focus:border-rentora-primary transition"
+                           text-rentora-text text-sm placeholder-rentora-muted outline-none
+                           focus:border-rentora-accent transition"
                   />
                   <p class="text-[11px] text-rentora-muted mt-1">
                     Max {{ formatPrice(booking.security_deposit) }}. Any late fee is calculated automatically.
@@ -132,15 +133,13 @@
                   <button
                     (click)="submitInspection(booking)"
                     [disabled]="submittingId === booking.id"
-                    class="px-4 py-2 rounded-lg text-sm font-semibold text-white
-                           bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                           hover:opacity-90 transition disabled:opacity-50">
+                    class="btn-pill btn-pill-primary !px-4 !py-2 text-sm disabled:opacity-50">
                     @if (submittingId === booking.id) { Submitting… } @else { Confirm Return }
                   </button>
                   <button
                     (click)="toggleInspect(booking)"
                     class="px-4 py-2 rounded-lg text-sm font-semibold text-rentora-muted
-                           border border-rentora-border hover:text-white transition">
+                           border border-rentora-border hover:text-rentora-text transition">
                     Cancel
                   </button>
                 </div>
