@@ -3,7 +3,7 @@
 
     <!-- Logo -->
     <div class="text-center mb-8">
-      <a routerLink="/" class="text-3xl font-bold text-white tracking-tight">
+      <a routerLink="/" class="font-display text-3xl font-bold text-rentora-text tracking-tight">
         Rentora
       </a>
       <p class="text-rentora-muted mt-2 text-sm">
@@ -12,9 +12,9 @@
     </div>
 
     <!-- Card -->
-    <div class="bg-rentora-surface border border-rentora-border rounded-2xl p-8">
+    <div class="card-surface p-8">
 
-      <h2 class="text-xl font-semibold text-white mb-6">Log In</h2>
+      <h2 class="font-display text-xl font-semibold text-rentora-text mb-6">Log In</h2>
 
       <!-- Error Message -->
       @if (errorMessage) {
@@ -35,9 +35,9 @@
             type="email"
             formControlName="email"
             placeholder="you@example.com"
-            class="w-full px-4 py-3 rounded-lg bg-rentora-bg border text-white
+            class="w-full px-4 py-3 rounded-lg bg-rentora-bg border border-rentora-border text-rentora-text
                    placeholder-rentora-muted outline-none transition
-                   focus:border-rentora-primary
+                   focus:border-rentora-accent
                    [&.ng-invalid.ng-touched]:border-red-500"
           />
           @if (email.invalid && email.touched) {
@@ -57,9 +57,9 @@
             type="password"
             formControlName="password"
             placeholder="Enter your password"
-            class="w-full px-4 py-3 rounded-lg bg-rentora-bg border text-white
+            class="w-full px-4 py-3 rounded-lg bg-rentora-bg border border-rentora-border text-rentora-text
                    placeholder-rentora-muted outline-none transition
-                   focus:border-rentora-primary
+                   focus:border-rentora-accent
                    [&.ng-invalid.ng-touched]:border-red-500"
           />
           @if (password.invalid && password.touched) {
@@ -73,9 +73,7 @@
         <button
           type="submit"
           [disabled]="isLoading"
-          class="w-full py-3 rounded-lg font-semibold text-white transition
-                 bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed">
+          class="btn-pill btn-pill-primary w-full !py-3 disabled:opacity-50 disabled:cursor-not-allowed">
           @if (isLoading) {
             <span>Signing in...</span>
           } @else {
@@ -92,7 +90,7 @@
       <p class="text-center text-sm text-rentora-muted">
         Don't have an account?
         <a routerLink="/register"
-           class="text-rentora-primary hover:underline font-medium ml-1">
+           class="text-rentora-accent-2 hover:underline font-medium ml-1">
           Create Account
         </a>
       </p>
