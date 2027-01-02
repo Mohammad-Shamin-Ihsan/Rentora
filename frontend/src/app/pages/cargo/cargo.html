@@ -1,7 +1,7 @@
 <div class="min-h-screen bg-rentora-bg text-rentora-text">
   <div class="max-w-4xl mx-auto px-6 py-10">
 
-    <h1 class="text-2xl font-bold text-white mb-1">Cargo Tracking</h1>
+    <h1 class="font-display text-2xl font-bold text-rentora-text mb-1">Cargo Tracking</h1>
     <p class="text-rentora-muted text-sm mb-8">
       Move approved imports through the pipeline: Purchased → In Transit → Customs Cleared → Arrived.
     </p>
@@ -16,7 +16,7 @@
     @if (isLoading) {
       <div class="space-y-4">
         @for (i of [1,2]; track i) {
-          <div class="rounded-2xl border border-rentora-border bg-rentora-surface p-5 animate-pulse h-28"></div>
+          <div class="card-surface p-5 animate-pulse h-28"></div>
         }
       </div>
     }
@@ -28,15 +28,15 @@
     @if (!isLoading && !accessDenied && shipments.length > 0) {
       <div class="space-y-4">
         @for (s of shipments; track s.id) {
-          <div class="rounded-2xl border border-rentora-border bg-rentora-surface p-5">
+          <div class="card-surface p-5">
 
             <div class="flex items-start justify-between gap-3 mb-3">
               <div>
-                <p class="font-semibold text-white">{{ s.product_name }}</p>
+                <p class="font-semibold text-rentora-text">{{ s.product_name }}</p>
                 <p class="text-xs text-rentora-muted">{{ s.customer_name }} · {{ s.customer_email }}</p>
               </div>
               <span class="text-xs font-semibold px-2 py-1 rounded-full capitalize flex-shrink-0
-                           bg-rentora-primary/10 text-rentora-primary">
+                           bg-rentora-accent/10 text-rentora-accent-2">
                 {{ stageLabel(s.status) }}
               </span>
             </div>
@@ -48,7 +48,7 @@
                   <div class="flex flex-col items-center flex-shrink-0">
                     <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
                          [class]="i <= stageIndex(s.status)
-                           ? 'bg-rentora-primary text-white'
+                           ? 'bg-rentora-accent text-rentora-bg'
                            : 'bg-rentora-border text-rentora-muted'">
                       @if (i < stageIndex(s.status) || (i === stageIndex(s.status) && i === stages.length - 1)) { ✓ } @else { {{ i + 1 }} }
                     </div>
@@ -58,7 +58,7 @@
                   </div>
                   @if (i < stages.length - 1) {
                     <div class="flex-1 h-0.5 mb-4"
-                         [class]="i < stageIndex(s.status) ? 'bg-rentora-primary' : 'bg-rentora-border'">
+                         [class]="i < stageIndex(s.status) ? 'bg-rentora-accent' : 'bg-rentora-border'">
                     </div>
                   }
                 </div>
@@ -72,25 +72,29 @@
             </div>
 
             @if (s.tracking_notes) {
-              <p class="text-xs text-rentora-muted mb-3">📦 Last note: {{ s.tracking_notes }}</p>
+              <p class="flex items-center gap-1.5 text-xs text-rentora-muted mb-3">
+                <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M20.25 7.5l-8.25-4.5L3.75 7.5m16.5 0l-8.25 4.5m8.25-4.5v9l-8.25 4.5m0-9L3.75 7.5m8.25 4.5v9m-8.25-13.5v9l8.25 4.5"/>
+                </svg>
+                Last note: {{ s.tracking_notes }}
+              </p>
             }
 
             @if (nextStage(s.status)) {
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
                 <input
                   type="text"
                   [(ngModel)]="noteDrafts[s.id]"
                   placeholder="Tracking note (optional)…"
-                  class="flex-1 px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
-                         text-white text-sm placeholder-rentora-muted outline-none
-                         focus:border-rentora-primary transition"
+                  class="flex-1 min-w-[10rem] px-3 py-2 rounded-lg bg-rentora-bg border border-rentora-border
+                         text-rentora-text text-sm placeholder-rentora-muted outline-none
+                         focus:border-rentora-accent transition"
                 />
                 <button
                   (click)="advance(s)"
                   [disabled]="updatingId === s.id"
-                  class="px-4 py-2 rounded-lg text-sm font-semibold text-white
-                         bg-gradient-to-r from-rentora-primary to-rentora-secondary
-                         hover:opacity-90 transition disabled:opacity-50 whitespace-nowrap">
+                  class="btn-pill btn-pill-primary !px-4 !py-2 text-sm disabled:opacity-50 whitespace-nowrap">
                   @if (updatingId === s.id) {
                     Updating…
                   } @else {
@@ -99,8 +103,11 @@
                 </button>
               </div>
             } @else {
-              <p class="text-emerald-400 text-xs font-semibold">
-                ✅ Delivered — added to the rental catalog
+              <p class="flex items-center gap-1.5 text-emerald-400 text-xs font-semibold">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 12.75l6 6 9-13.5"/>
+                </svg>
+                Delivered — added to the rental catalog
               </p>
             }
 
